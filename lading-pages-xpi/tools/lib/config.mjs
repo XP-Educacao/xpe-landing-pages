@@ -11,16 +11,23 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Script } from 'node:vm';
 
-import { courseCountIn, hasHtml, makeInitials, normalizeSearch } from './text.mjs';
+import { courseCountIn, hasHtml, makeInitials, normalizeSearch, slugify } from './text.mjs';
 
 export const OPEN_TARGETS = ['_top', '_blank', '_self'];
 export const ORDERS = ['alfabetica', 'manual'];
-export const TEAM_FIELDS = ['nome', 'home', 'descricao', 'logo', 'sigla', 'palavrasChave'];
+export const TEAM_FIELDS = ['nome', 'home', 'descricao', 'logo', 'sigla', 'palavrasChave', 'ramificacoes'];
+export const BRANCH_FIELDS = ['nome', 'descricao', 'home', 'etiquetas', 'destaques', 'palavrasChave'];
+export const HIGHLIGHT_FIELDS = ['tipo', 'nome', 'categoria', 'duracao', 'nivel', 'home'];
+/* Ramificações são portas de entrada (áreas, temas) e destaques são só alguns exemplos do que
+   há dentro delas: o hub não é catálogo. Acima destes números, o check avisa (não bloqueia). */
+export const MAX_BRANCHES = 8;
+export const MAX_HIGHLIGHTS = 4;
+export const MAX_TAGS = 4;
 
 const SECTIONS = {
   d2l: ['endereco', 'abrirEm'],
   marca: ['nome', 'logo'],
-  textos: ['tituloAba', 'rotulo', 'titulo', 'subtitulo', 'botao', 'emBreve', 'rodape'],
+  textos: ['tituloAba', 'rotulo', 'titulo', 'subtitulo', 'botao', 'emBreve', 'ramificacoes', 'rodape'],
   busca: ['aPartirDe', 'placeholder'],
   acessibilidade: ['vlibras'], /* opcional: sem o bloco, tudo desligado */
 };
@@ -33,6 +40,7 @@ const TEXT_RULES = {
   subtitulo: { max: 220 },
   botao: { required: true, max: 28 },
   emBreve: { required: true, max: 20 },
+  ramificacoes: { max: 40 },
   rodape: { max: 240 },
 };
 
@@ -246,9 +254,20 @@ export function validateConfig(raw, { imagesDir }) {
   /* ── times ───────────────────────────────────────────────────────────── */
   const teams = [];
   const emptyHome = [];
+  const emptyBranches = [];
+  const emptyHighlights = [];
   const waitingBase = [];
   const seenNames = new Map();
   const seenUrls = new Map();
+
+  function readKeywords(value, field) {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value) || value.some((word) => typeof word !== 'string')) {
+      error(field, 'Precisa ser uma lista de textos.', "Exemplo: palavrasChave: ['TI', 'tecnologia'],");
+      return [];
+    }
+    return value.map((word) => word.trim()).filter(Boolean);
+  }
 
   function resolveHome(value, field) {
     const fix = "Use o número da home (ex.: home: 12345,) ou o endereço completo, começando com https://.";
@@ -330,12 +349,116 @@ export function validateConfig(raw, { imagesDir }) {
         }
       }
 
-      let keywords = [];
-      if (team.palavrasChave !== undefined && team.palavrasChave !== null) {
-        if (!Array.isArray(team.palavrasChave) || team.palavrasChave.some((word) => typeof word !== 'string')) {
-          error(`${label} → palavrasChave`, 'Precisa ser uma lista de textos.', "Exemplo: palavrasChave: ['TI', 'tecnologia'],");
+      const keywords = readKeywords(team.palavrasChave, `${label} → palavrasChave`);
+
+      /* Ramificações: portas de entrada do time (áreas, temas), na ordem da config. */
+      const branches = [];
+      if (team.ramificacoes !== undefined && team.ramificacoes !== null) {
+        const field = `${label} → ramificacoes`;
+        if (!Array.isArray(team.ramificacoes)) {
+          error(field, 'Precisa ser uma lista [ … ].', "Exemplo: ramificacoes: [ { nome: 'Liderança', home: 12345 }, ],");
         } else {
-          keywords = team.palavrasChave.map((word) => word.trim()).filter(Boolean);
+          if (team.ramificacoes.length > MAX_BRANCHES) {
+            warning(
+              field,
+              `Tem ${team.ramificacoes.length} ramificações; o recomendado é até ${MAX_BRANCHES}. O hub mostra portas de entrada, não um catálogo de cursos.`,
+              'Agrupe temas parecidos numa ramificação só (os cursos ficam na home de cada uma).',
+            );
+          }
+          const seenBranches = new Map();
+          team.ramificacoes.forEach((branch, branchIndex) => {
+            const branchLabel =
+              isPlainObject(branch) && typeof branch.nome === 'string' && branch.nome.trim()
+                ? `${label} → ramificação nº ${branchIndex + 1} («${branch.nome.trim()}»)`
+                : `${label} → ramificação nº ${branchIndex + 1}`;
+            if (!isPlainObject(branch)) {
+              error(branchLabel, 'Não é um bloco { … }.', "Cada ramificação fica entre chaves: { nome: 'Liderança', home: 12345 },");
+              return;
+            }
+            checkKeys(branch, BRANCH_FIELDS, branchLabel);
+            const branchName = readText(branch.nome, `${branchLabel} → nome`, { required: true, max: 60 });
+            const branchDescription = readText(branch.descricao, `${branchLabel} → descricao`, { max: 300 });
+            const branchKeywords = readKeywords(branch.palavrasChave, `${branchLabel} → palavrasChave`);
+            const branchHome = resolveHome(branch.home, `${branchLabel} → home`);
+            const where = `${name || label} → ${branchName || `nº ${branchIndex + 1}`}`;
+            if (branchHome.pending === 'vazio') emptyBranches.push(where);
+            if (branchHome.pending === 'sem-endereco') waitingBase.push(where);
+            if (branchName) {
+              const key = normalizeSearch(branchName);
+              if (seenBranches.has(key)) {
+                error(`${branchLabel} → nome`, `Repete a ramificação nº ${seenBranches.get(key)} deste time.`, 'Apague uma delas ou diferencie os nomes.');
+              } else seenBranches.set(key, branchIndex + 1);
+            }
+
+            /* Etiquetas: pílulas curtas ao lado do título ("Novos colaboradores", "Obrigatório"). */
+            const tags = [];
+            if (branch.etiquetas !== undefined && branch.etiquetas !== null) {
+              const tagsField = `${branchLabel} → etiquetas`;
+              if (!Array.isArray(branch.etiquetas)) {
+                error(tagsField, 'Precisa ser uma lista de textos.', "Exemplo: etiquetas: ['Novos colaboradores', 'Obrigatório'],");
+              } else {
+                if (branch.etiquetas.length > MAX_TAGS) {
+                  warning(tagsField, `Tem ${branch.etiquetas.length} etiquetas; o recomendado é até ${MAX_TAGS}.`, 'Deixe só as mais importantes.');
+                }
+                branch.etiquetas.forEach((tag, tagIndex) => {
+                  const text = readText(tag, `${tagsField} nº ${tagIndex + 1}`, { required: true, max: 30 });
+                  if (text) tags.push(text);
+                });
+              }
+            }
+
+            /* Destaques: alguns exemplos do que há na ramificação, em cards (como na referência). */
+            const highlights = [];
+            if (branch.destaques !== undefined && branch.destaques !== null) {
+              const highlightsField = `${branchLabel} → destaques`;
+              if (!Array.isArray(branch.destaques)) {
+                error(highlightsField, 'Precisa ser uma lista [ … ].', "Exemplo: destaques: [ { tipo: 'Curso', nome: 'Boas-vindas', home: 12345 }, ],");
+              } else {
+                if (branch.destaques.length > MAX_HIGHLIGHTS) {
+                  warning(
+                    highlightsField,
+                    `Tem ${branch.destaques.length} destaques; o recomendado é até ${MAX_HIGHLIGHTS}. Destaque é vitrine, não catálogo: o restante fica na home da ramificação.`,
+                    'Deixe só os mais importantes.',
+                  );
+                }
+                branch.destaques.forEach((highlight, highlightIndex) => {
+                  const highlightLabel = `${highlightsField} nº ${highlightIndex + 1}`;
+                  if (!isPlainObject(highlight)) {
+                    error(highlightLabel, 'Não é um bloco { … }.', "Cada destaque fica entre chaves: { tipo: 'Curso', nome: 'Boas-vindas', home: 12345 },");
+                    return;
+                  }
+                  checkKeys(highlight, HIGHLIGHT_FIELDS, highlightLabel);
+                  const highlightName = readText(highlight.nome, `${highlightLabel} → nome`, { required: true, max: 80 });
+                  const highlightHome = resolveHome(highlight.home, `${highlightLabel} → home`);
+                  const highlightWhere = `${where} → ${highlightName || `destaque nº ${highlightIndex + 1}`}`;
+                  if (highlightHome.pending === 'vazio') emptyHighlights.push(highlightWhere);
+                  if (highlightHome.pending === 'sem-endereco') waitingBase.push(highlightWhere);
+                  const extra = {
+                    tipo: readText(highlight.tipo, `${highlightLabel} → tipo`, { max: 20 }),
+                    categoria: readText(highlight.categoria, `${highlightLabel} → categoria`, { max: 30 }),
+                    duracao: readText(highlight.duracao, `${highlightLabel} → duracao`, { max: 20 }),
+                    nivel: readText(highlight.nivel, `${highlightLabel} → nivel`, { max: 20 }),
+                  };
+                  highlights.push({
+                    nome: highlightName,
+                    ...extra,
+                    url: highlightHome.url,
+                    busca: normalizeSearch([highlightName, extra.tipo, extra.categoria].join(' ')),
+                  });
+                });
+              }
+            }
+
+            branches.push({
+              id: `ramo-${slugify(name || `time-${index + 1}`)}-${slugify(branchName || `${branchIndex + 1}`)}`,
+              nome: branchName,
+              descricao: branchDescription,
+              url: branchHome.url,
+              etiquetas: tags,
+              destaques: highlights,
+              busca: normalizeSearch([branchName, ...branchKeywords, ...tags].join(' ')),
+            });
+          });
         }
       }
 
@@ -362,8 +485,26 @@ export function validateConfig(raw, { imagesDir }) {
         sigla: initials,
         url: home.url,
         busca: normalizeSearch([name, initials, description, ...keywords].join(' ')),
+        ramos: branches,
       });
     });
+  }
+
+  if (emptyBranches.length > 0) {
+    const many = emptyBranches.length > 1;
+    warning(
+      'ramificacoes',
+      `${emptyBranches.length} ${many ? 'ramificações estão' : 'ramificação está'} sem home e ${many ? 'aparecem' : 'aparece'} sem o botão “Acessar”: ${listNames(emptyBranches)}.`,
+      'Preencha o campo home da ramificação com o endereço (ou o número) dela no D2L.',
+    );
+  }
+  if (emptyHighlights.length > 0) {
+    const many = emptyHighlights.length > 1;
+    warning(
+      'destaques',
+      `${emptyHighlights.length} ${many ? 'destaques estão' : 'destaque está'} sem home e ${many ? 'aparecem' : 'aparece'} como “${texts.emBreve || 'Em breve'}”: ${listNames(emptyHighlights)}.`,
+      'Preencha o campo home do destaque com o endereço (ou o número) dele no D2L.',
+    );
   }
 
   if (emptyHome.length > 0) {
@@ -379,7 +520,7 @@ export function validateConfig(raw, { imagesDir }) {
     const many = waitingBase.length > 1;
     warning(
       'd2l → endereco',
-      `Está vazio, então ${waitingBase.length} ${many ? 'times' : 'time'} com número de home ${many ? 'aparecem' : 'aparece'} como “${texts.emBreve || 'Em breve'}”: ${listNames(waitingBase)}.`,
+      `Está vazio, então ${waitingBase.length} ${many ? 'itens (times ou ramificações)' : 'item'} com número de home ${many ? 'aparecem' : 'aparece'} como “${texts.emBreve || 'Em breve'}”: ${listNames(waitingBase)}.`,
       "Preencha com o endereço do D2L, ex.: 'https://suaempresa.brightspace.com'.",
     );
   }

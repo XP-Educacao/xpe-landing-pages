@@ -24,6 +24,11 @@ export function normalizeSearch(text) {
     .trim();
 }
 
+/** Pedaço de endereço (#id) a partir de um nome: «Onboarding e Cultura XP» → «onboarding-e-cultura-xp». */
+export function slugify(text) {
+  return normalizeSearch(text).replaceAll(' ', '-') || 'item';
+}
+
 const SMALL_WORDS = new Set([
   'a', 'as', 'o', 'os', 'e', 'de', 'da', 'das', 'do', 'dos', 'em', 'na', 'nas', 'no', 'nos',
   'para', 'por', 'com', 'of', 'and', 'the', '&',

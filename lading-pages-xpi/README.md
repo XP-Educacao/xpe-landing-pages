@@ -1,12 +1,12 @@
 # Hub de times · XP Inc. no D2L
 
-Página única que direciona cada pessoa para a **home do seu time** no D2L Brightspace. Cada time é um card; o card leva para a home daquele time.
+Página única que direciona cada pessoa para a **home do seu time** no D2L Brightspace. Cada time é um card, que leva para a home daquele time. Um time pode ter **ramificações** (Onboarding, Liderança…): no card, elas aparecem como etiquetas; abaixo dos cards, o time ganha uma seção em **acordeão**, em que cada ramificação abre com descrição, etiquetas, alguns **destaques** em card e o botão "Acessar". Uma **barra de busca** acha times, ramificações e destaques.
 
 ```
 https://xp-educacao.github.io/xpe-landing-pages/lading-pages-xpi/
 ```
 
-> **Regra principal:** o hub mostra **só times**. Ele não lista, não conta e não cita cursos. Cada time cuida dos próprios cursos na home dele, e a página só cresce quando entra um time novo. O `npm run check` recusa campos como `cursos` ou `trilhas` e textos como “120 cursos”.
+> **Regra principal:** o hub mostra **times, as portas de entrada deles e alguns destaques**: é vitrine, não catálogo. Ele não lista todos os cursos nem conta cursos. Cada time cuida do catálogo na home dele. O `npm run check` recusa campos como `cursos` ou `trilhas` e textos como “120 cursos” ou “2 Cursos”, que ficam desatualizados. Ele também avisa se um time passar de 8 ramificações ou se uma ramificação passar de 4 destaques.
 
 ## O dia a dia: só um arquivo
 
@@ -37,12 +37,51 @@ Tudo o que muda com frequência está em **`times.config.mjs`**: os times, os te
 | `logo` | não | Nome do arquivo do logo na pasta `imagens/`, exatamente igual (versão para **fundo claro**, porque o card é branco). Vazio mostra a sigla. |
 | `sigla` | não | Até 3 letras, exibidas quando não há logo. Sem ela, sai das iniciais do nome. |
 | `palavrasChave` | não | Outros nomes que as pessoas digitam na busca (não aparecem na tela). |
+| `ramificacoes` | não | O que está disponível no time (veja abaixo). |
 
-Os cards ficam em **ordem alfabética** automaticamente, então o time novo pode entrar em qualquer lugar da lista. Para mudar isso, use `ordem: 'manual'`.
+A ordem dos cards é a da lista (`ordem: 'manual'`). Para ordenar pelo nome automaticamente, use `ordem: 'alfabetica'`.
+
+### Ramificações: o que está disponível em cada time
+
+Cada time pode ter uma lista `ramificacoes`. Ela aparece em dois lugares:
+
+- **no card:** como etiquetas clicáveis em "Disponível neste time". O clique leva à seção do time, já com aquela ramificação aberta;
+- **abaixo dos cards:** numa seção escura em acordeão, em que cada ramificação é uma linha que abre e fecha. A primeira já vem aberta, e só uma fica aberta por vez.
+
+Para **criar**, copie um bloco; para **excluir**, apague o bloco; para **reordenar**, mude a posição na lista. Só o `nome` é obrigatório:
+
+```js
+ramificacoes: [
+  {
+    nome: 'Onboarding e Cultura XP',
+    descricao: 'Primeiros passos na XP: quem somos e como trabalhamos.',
+    home: 'https://suaempresa.brightspace.com/d2l/home/7001',   // botão "Acessar"
+    etiquetas: ['Novos colaboradores'],
+    destaques: [
+      { tipo: 'Curso', nome: 'Boas-vindas à XP Inc.', categoria: 'Onboarding', duracao: '1 hora', nivel: 'Introdutório', home: 'https://…/d2l/home/7101' },
+      { tipo: 'Trilha', nome: 'Cultura e valores XP', home: '' },   // vazio = "Em breve"
+    ],
+  },
+  { nome: 'Liderança' },   // só o nome: aparece na lista, e ao abrir mostra "Em breve"
+],
+```
+
+| Campo da ramificação | O que é |
+|---|---|
+| `nome` | Título da linha do acordeão e da etiqueta no card. Até 60 caracteres. |
+| `descricao` | Texto que aparece ao abrir. Até 300 caracteres. |
+| `home` | Link do botão "Acessar …". Vazio = sem botão. |
+| `etiquetas` | Pílulas curtas, até 4 (ex.: "Obrigatório"). **Sem contagens** como "2 Cursos". |
+| `destaques` | Alguns exemplos do que há dentro, em cards, até 4. Campos: `tipo` (Curso, Trilha, Vídeo…), `nome` (obrigatório), `categoria`, `duracao`, `nivel` e `home` (vazio = "Em breve"). |
+| `palavrasChave` | Outros nomes para a busca. |
+
+- O `home` aceita o endereço completo ou só o número; o número só funciona com o `d2l.endereco` preenchido.
+- **Ramificações são áreas e temas; destaques são vitrine.** Até 8 ramificações por time e 4 destaques por ramificação; acima disso, o `check` avisa. O catálogo completo fica na home de cada ramificação.
+- No card, o cabeçalho (logo e nome) continua levando à home do time.
 
 ### Remover ou renomear um time
 
-Apague o bloco do time ou troque o `nome`. Para tirar o link sem tirar o card, deixe `home: ''`.
+Apague o bloco do time ou troque o `nome`. Para tirar o link sem tirar o card, deixe `home: ''`. Ao renomear, coloque o nome antigo em `palavrasChave` para quem ainda procurar por ele (como `Institucional`, que antes era Gente e Cultura).
 
 ### Primeira configuração (uma vez só)
 
@@ -54,7 +93,7 @@ Em `times.config.mjs`, bloco `d2l`:
   - `'_blank'`: numa nova aba.
   - `'_self'`: dentro do próprio quadro. Evite no iframe, porque aparece um D2L dentro do D2L.
 
-> Os 3 times (Academy, Atendimento e Gente e Cultura) já estão na config, ainda sem `home`: aparecem como “Em breve” até você preencher o número da home de cada um e o `d2l.endereco`.
+> Os 3 times (Institucional, Academy e Atendimento) já têm home. Institucional tem 6 ramificações, ainda sem link. Na primeira (Onboarding e Cultura XP), a descrição, a etiqueta e os 2 destaques são **exemplos de formato**: troque pelos reais ou apague antes de divulgar.
 
 ## Conferir e ver antes de publicar
 
@@ -164,7 +203,7 @@ lading-pages-xpi/
 ├── imagens/                 ← logos da XP Inc. e dos times (veja LEIA-ME.md)
 ├── src/
 │   ├── estilos.css          ← design tokens + componentes (vai embutido no HTML)
-│   ├── hub.js               ← busca de times (só carrega com 8+ times; ajuste em busca.aPartirDe)
+│   ├── hub.js               ← busca (times, ramificações, destaques) e abrir o acordeão pelas etiquetas
 │   └── vlibras.js           ← inicia o VLibras (só publicado com acessibilidade.vlibras: true)
 ├── tools/
 │   ├── build.mjs            ← npm run build: gera dist/
@@ -179,7 +218,8 @@ lading-pages-xpi/
 - **Zero dependências:** só Node (veja `.nvmrc`). Nada para atualizar e nenhum `npm audit fix`.
 - **Segura no iframe:** a página não carrega nada de fora (sem CDN, fontes externas ou rastreadores), com uma única exceção opcional, o VLibras (veja acima). Todo texto da config é escapado e uma Content-Security-Policy bloqueia scripts e estilos que não sejam os do próprio hub. O script não acessa a página do D2L.
 - **Funciona sem JavaScript:** a lista é HTML pronto. O script só acrescenta a busca.
-- **Busca:** compara o começo das palavras do nome, da sigla, da descrição e das palavras-chave, sem diferenciar acentos. Atalhos: `/` foca a busca, `Esc` limpa e `Enter` abre o time quando sobra um só.
+- **Busca:** procura times (nome, sigla, descrição e palavras-chave), ramificações (nome, etiquetas e palavras-chave) e destaques (nome, tipo e categoria). Compara o começo das palavras, sem diferenciar acentos: "lider" acha Liderança. Os resultados aparecem logo abaixo da caixa: time e destaque levam ao link; ramificação abre o acordeão dela. Atalhos: `/` foca a busca, as setas percorrem os resultados, `Esc` limpa e `Enter` abre o resultado quando sobra um só.
+- **Acordeão:** feito com o elemento nativo do navegador (`<details>`), então abre e fecha mesmo sem JavaScript e funciona com teclado (Enter ou Espaço na linha).
 - **Acessível:** navegação por teclado com foco visível, link para pular para a lista, anúncio do número de resultados para leitor de tela, contraste AA, respeito a “reduzir movimento” e, se ligado, tradução para Libras com o VLibras.
 - **Não indexada:** `noindex` (é uma página de uso interno).
 

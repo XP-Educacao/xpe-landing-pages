@@ -25,6 +25,10 @@
   --cor-texto-inverso: #ffffff;
   --cor-texto-inverso-suave: #b8b8b8;
   --cor-foco: #000000;
+  /* Seção das ramificações (acordeão escuro, como na referência) */
+  --cor-painel: #141414;
+  --cor-painel-cabeca: #262626;
+  --cor-painel-borda: #333333;
 
   /* Tipografia: Interstate é a fonte da XP Inc. Ela não é baixada (o hub não carrega nada de fora);
      aparece em quem a tem instalada e, nos demais, cai para Roboto/Segoe UI. */
@@ -294,20 +298,110 @@ input {
   display: none;
 }
 
+/* Resultados da busca: aparecem logo abaixo da caixa (empurram a página, não cobrem nada). */
+.busca__painel {
+  max-height: min(60vh, 26rem);
+  margin-top: 8px;
+  overflow-y: auto;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.6);
+}
+
+.busca__lista {
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+}
+
+.resultado {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 10px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.resultado__nome {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.resultado__contexto {
+  grid-column: 1;
+  color: var(--cor-texto-suave);
+  font-size: 0.8125rem;
+}
+
+.resultado__seta,
+.resultado__selo {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+.resultado__seta {
+  color: var(--cor-marca-escura);
+}
+
+.resultado__seta svg {
+  width: 18px;
+  height: 18px;
+}
+
+a.resultado:hover,
+a.resultado:focus-visible {
+  background: var(--cor-fundo-lista);
+  box-shadow: inset 4px 0 0 var(--cor-marca);
+}
+
+a.resultado:focus-visible {
+  outline: 3px solid var(--cor-marca-escura);
+  outline-offset: -3px;
+}
+
+.resultado--em-breve .resultado__nome {
+  color: var(--cor-texto-suave);
+}
+
+.resultado__selo {
+  padding: 2px 8px;
+  background: var(--cor-superficie-suave);
+  color: var(--cor-texto-suave);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.busca__vazio {
+  padding: 14px 16px;
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+
 /* ── Lista de times ───────────────────────────────────────────────────── */
+.principal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.principal:focus {
+  outline: none;
+}
+
 .times {
   flex: 1;
   padding: clamp(28px, 5vh, 56px) var(--margem) clamp(40px, 8vh, 88px);
   background: var(--cor-fundo-lista);
 }
 
-.times:focus {
-  outline: none;
-}
-
+/* Os cards esticam para ocupar a largura toda. */
 .times__grade {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
   gap: var(--vao-grade);
   max-width: var(--largura-max);
   margin: 0 auto;
@@ -315,14 +409,10 @@ input {
   list-style: none;
 }
 
-/* Sem busca (poucos times): os cards esticam para ocupar a largura toda e cabem lado a lado
-   a partir de ~720 px (3 times não deixam um card sozinho na segunda linha). */
-.times__grade--fixa {
+/* Até 4 times: cards mais estreitos, para caberem lado a lado a partir de ~720 px
+   (3 times não deixam um card sozinho na segunda linha). */
+.times__grade--poucos {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
-}
-
-.times__item[hidden] {
-  display: none;
 }
 
 /* ── Card (branco, canto reto; os logos dos times são para fundo claro) ── */
@@ -339,6 +429,20 @@ input {
   background: var(--cor-fundo);
   color: var(--cor-texto);
   transition: transform var(--transicao), box-shadow var(--transicao), border-color var(--transicao);
+}
+
+/* Cabeçalho: logo, nome e "Acessar home". Sem ramificações, ocupa o card todo. */
+.time__cabeca {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Com ramificações, o link do time cobre só o cabeçalho (cada ramificação tem o seu link). */
+.time--com-ramos .time__cabeca {
+  position: relative;
+  flex: none;
 }
 
 /* Faixa verde-água que aparece no topo do card ao passar o mouse. */
@@ -404,7 +508,7 @@ input {
   text-decoration: none;
 }
 
-/* O link do nome cobre o card inteiro. */
+/* O link do nome cobre o card inteiro (ou só o cabeçalho, se houver ramificações). */
 .time__link::after {
   content: '';
   position: absolute;
@@ -456,30 +560,47 @@ input {
   height: 20px;
 }
 
-.time--link:hover {
+/* Destaque do card. Sem ramificações, o card todo é o link do time: ele sobe ao passar o mouse.
+   Com ramificações, o destaque vale só para o cabeçalho (o mouse sobre uma ramificação não
+   deve sugerir que o clique vai para a home do time). */
+.time--link:not(.time--com-ramos):hover {
   border-color: var(--cor-tinta);
   box-shadow: var(--sombra-card);
   transform: translateY(-3px);
 }
 
-.time--link:hover::before,
-.time--link:focus-within::before {
+.time--link:not(.time--com-ramos):active {
+  transform: translateY(-1px);
+}
+
+.time--com-ramos.time--link:has(.time__cabeca:hover) {
+  border-color: var(--cor-tinta);
+}
+
+.time--link:not(.time--com-ramos):hover::before,
+.time--com-ramos.time--link:has(.time__cabeca:hover)::before,
+.time--link:has(.time__link:focus-visible)::before {
   transform: scaleX(1);
 }
 
-.time--link:hover .time__sigla,
-.time--link:focus-within .time__sigla {
+.time--link:not(.time--com-ramos):hover .time__sigla,
+.time--com-ramos .time__cabeca:hover .time__sigla,
+.time--link:has(.time__link:focus-visible) .time__sigla {
   background: var(--cor-marca);
   color: var(--cor-tinta);
 }
 
-.time--link:hover .time__seta,
-.time--link:focus-within .time__seta {
+.time--link:not(.time--com-ramos):hover .time__seta,
+.time--com-ramos .time__cabeca:hover .time__seta,
+.time--link:has(.time__link:focus-visible) .time__seta {
   transform: translateX(4px);
 }
 
-.time--link:active {
-  transform: translateY(-1px);
+/* Com ramificações, "Acessar home" fica logo abaixo do nome, sem a linha separadora. */
+.time--com-ramos .time__acao {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 /* Time ainda sem home: sem link, tracejado e um pouco apagado (o selo "Em breve" explica). */
@@ -519,43 +640,363 @@ input {
   text-transform: uppercase;
 }
 
-/* ── Busca sem resultado ──────────────────────────────────────────────── */
-.vazio {
+/* ── Ramificações no card: etiquetas que levam à seção do time ────────── */
+.time__ramos {
   display: grid;
-  justify-items: center;
-  gap: 6px;
-  max-width: var(--largura-max);
-  margin: 0 auto;
-  padding: clamp(32px, 6vh, 64px) 24px;
-  border: 1.5px dashed var(--cor-borda-forte);
-  text-align: center;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--cor-borda);
 }
 
-.vazio__titulo {
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.vazio__texto {
+.time__ramos-titulo {
   color: var(--cor-texto-suave);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
-.vazio__limpar {
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
   padding: 0;
-  border: 0;
-  background: none;
-  color: var(--cor-texto);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
+  list-style: none;
 }
 
-.vazio__limpar:focus-visible {
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--cor-borda-forte);
+  border-radius: 999px;
+  color: var(--cor-texto);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background-color var(--transicao), border-color var(--transicao), color var(--transicao);
+}
+
+.chip:hover {
+  border-color: var(--cor-tinta);
+  background: var(--cor-tinta);
+  color: var(--cor-texto-inverso);
+}
+
+.chip:focus-visible {
   outline: 3px solid var(--cor-foco);
   outline-offset: 2px;
+}
+
+/* ── Seção "o que tem neste time": acordeão escuro (como na referência) ── */
+.explorar {
+  padding: clamp(32px, 6vh, 64px) var(--margem);
+  background: var(--cor-tinta);
+  color: var(--cor-texto-inverso);
+}
+
+/* Vários times com ramificações: as seções ficam em sequência, sem espaço dobrado. */
+.explorar + .explorar {
+  padding-top: 0;
+}
+
+.explorar__topo,
+.explorar__ramos {
+  max-width: var(--largura-max);
+  margin: 0 auto;
+}
+
+.explorar__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 24px;
+  margin-bottom: 20px;
+}
+
+.explorar__rotulo {
+  flex-basis: 100%;
+  color: var(--cor-marca);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.explorar__titulo {
+  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.explorar__home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--cor-marca);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.explorar__home svg {
+  width: 18px;
+  height: 18px;
+}
+
+.explorar__home:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.explorar__home:focus-visible {
+  outline: 3px solid var(--cor-marca);
+  outline-offset: 3px;
+}
+
+.explorar__ramos {
+  display: grid;
+  gap: 8px;
+}
+
+/* Cada ramificação é um <details>: abre e fecha sem JavaScript. */
+.ramo {
+  border: 1px solid var(--cor-painel-borda);
+  background: var(--cor-painel);
+  scroll-margin-top: 16px;
+}
+
+.ramo__resumo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 14px 20px;
+  background: var(--cor-painel-cabeca);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+  transition: background-color var(--transicao);
+}
+
+.ramo__resumo::-webkit-details-marker {
+  display: none;
+}
+
+.ramo__resumo:hover {
+  background: #303030;
+}
+
+.ramo__resumo:focus-visible {
+  outline: 3px solid var(--cor-marca);
+  outline-offset: -3px;
+}
+
+.ramo__chevron {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--cor-texto-inverso-suave);
+  transition: transform var(--transicao);
+}
+
+.ramo__chevron svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ramo[open] .ramo__chevron {
+  transform: rotate(180deg);
+}
+
+.ramo[open] .ramo__resumo {
+  border-bottom: 1px solid var(--cor-painel-borda);
+}
+
+.ramo__corpo {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.ramo__etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ramo__etiquetas li {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #333333;
+  color: #e4e4e4;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ramo__descricao {
+  max-width: 72rem;
+  color: var(--cor-texto-inverso-suave);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.ramo__descricao--vazia {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ramo__acessar {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--cor-marca);
+  color: var(--cor-tinta);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--transicao);
+}
+
+.ramo__acessar svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ramo__acessar:hover {
+  background: var(--cor-texto-inverso);
+}
+
+.ramo__acessar:focus-visible {
+  outline: 3px solid var(--cor-texto-inverso);
+  outline-offset: 3px;
+}
+
+/* Destaques: alguns exemplos do que há na ramificação, em cards (vitrine, não catálogo). */
+.destaques {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.destaque {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 176px;
+  padding: 14px 14px 0;
+  border: 1px solid var(--cor-painel-borda);
+  background: #0b0b0b;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--transicao);
+}
+
+.destaque__tipo {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border: 1px solid var(--cor-texto-inverso);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.destaque__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--cor-texto-inverso-suave);
+  font-size: 0.75rem;
+}
+
+.destaque__info {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.destaque__info svg {
+  width: 14px;
+  height: 14px;
+}
+
+.destaque__categoria {
+  margin-top: 4px;
+  color: var(--cor-marca);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.destaque__nome {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.destaque__rodape {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 32px;
+  margin: auto -14px 0;
+  padding: 0 12px;
+  background: #2a2a2a;
+  color: var(--cor-marca);
+  transition: background-color var(--transicao), color var(--transicao);
+}
+
+.destaque__rodape svg {
+  width: 16px;
+  height: 16px;
+}
+
+a.destaque:hover {
+  border-color: var(--cor-marca);
+}
+
+a.destaque:hover .destaque__rodape {
+  background: var(--cor-marca);
+  color: var(--cor-tinta);
+}
+
+a.destaque:focus-visible {
+  outline: 3px solid var(--cor-marca);
+  outline-offset: 2px;
+}
+
+.destaque--em-breve {
+  opacity: 0.75;
+}
+
+.destaque__selo {
+  color: #cccccc;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 /* ── Rodapé ───────────────────────────────────────────────────────────── */
@@ -601,14 +1042,19 @@ input {
     display: none;
   }
 
-  /* Card vira uma linha compacta: logo · nome e descrição · seta. */
+  /* Cabeçalho do card vira uma linha compacta: logo · nome e descrição · seta.
+     As ramificações, se houver, ficam logo abaixo. */
   .time {
+    gap: 14px;
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .time__cabeca {
     display: grid;
     grid-template-columns: auto 1fr auto;
     align-items: center;
     column-gap: 14px;
-    min-height: 0;
-    padding: 16px;
   }
 
   /* Largura fixa: com ou sem logo, os nomes dos times ficam alinhados. */
@@ -640,6 +1086,18 @@ input {
 
   .time__acao-texto {
     display: none;
+  }
+
+  .explorar__home {
+    margin-left: 0;
+  }
+
+  .ramo__resumo {
+    padding: 12px 16px;
+  }
+
+  .ramo__corpo {
+    padding: 16px;
   }
 }
 

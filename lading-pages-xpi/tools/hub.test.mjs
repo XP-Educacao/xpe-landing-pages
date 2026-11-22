@@ -241,6 +241,146 @@ test('muitos times ligam a busca (e o script); poucos times esticam a grade', as
   }
 });
 
+test('ramificações: links montados como os do time, na ordem da config, com busca própria', () => {
+  const config = baseConfig();
+  config.times[0] = {
+    nome: 'Institucional',
+    home: 101,
+    ramificacoes: [
+      { nome: 'Onboarding e Cultura XP', home: 201 },
+      { nome: 'Liderança', home: '' },
+      { nome: 'Outros: Xtags', home: '/d2l/home/203', palavrasChave: ['Jovem Aprendiz'] },
+    ],
+  };
+  const result = validate(config);
+  assert.equal(errorsOf(result).length, 0);
+  const team = result.data.times.find((t) => t.nome === 'Institucional');
+  assert.deepEqual(
+    team.ramos.map((r) => [r.nome, r.url]),
+    [
+      ['Onboarding e Cultura XP', 'https://exemplo.brightspace.com/d2l/home/201'],
+      ['Liderança', null],
+      ['Outros: Xtags', 'https://exemplo.brightspace.com/d2l/home/203'],
+    ],
+  );
+  assert.match(team.ramos[2].busca, /\bjovem aprendiz\b/);
+  assert.ok(warningsOf(result).some((w) => w.field === 'ramificacoes' && /Institucional → Liderança/.test(w.message)));
+});
+
+test('ramificações: recusa campo errado, nome repetido e lista de cursos; avisa acima de 8', () => {
+  const config = baseConfig();
+  config.times[0] = {
+    nome: 'Institucional',
+    home: 101,
+    ramificacoes: [
+      { nome: 'Liderança', home: 1, cursos: ['Gestão 1'] },
+      { nome: 'liderança', home: 2 },
+      { nome: 'B2B', link: 3 },
+    ],
+  };
+  const messages = errorsOf(validate(config)).map((issue) => `${issue.field}: ${issue.message}`);
+  assert.equal(messages.length, 3, messages.join('\n'));
+  assert.ok(messages.some((m) => /cursos: .*só times/.test(m)));
+  assert.ok(messages.some((m) => /Repete a ramificação nº 1/.test(m)));
+  assert.ok(messages.some((m) => /→ link: Este campo não existe/.test(m)));
+
+  const many = baseConfig();
+  many.times[0] = { nome: 'Institucional', home: 101, ramificacoes: Array.from({ length: 9 }, (_, i) => ({ nome: `Tema ${i + 1}`, home: 300 + i })) };
+  assert.ok(warningsOf(validate(many)).some((w) => /9 ramificações; o recomendado é até 8/.test(w.message)));
+});
+
+function branchesConfig() {
+  const config = baseConfig();
+  config.times = [
+    {
+      nome: 'Institucional',
+      home: 101,
+      ramificacoes: [
+        {
+          nome: 'Onboarding e Cultura XP',
+          descricao: 'Primeiros passos.',
+          home: 201,
+          etiquetas: ['Novos colaboradores'],
+          destaques: [
+            { tipo: 'Curso', nome: 'Boas-vindas', categoria: 'Onboarding', duracao: '1 hora', nivel: 'Introdutório', home: 301 },
+            { tipo: 'Trilha', nome: 'Cultura XP', home: '' },
+          ],
+        },
+        { nome: 'Liderança' },
+      ],
+    },
+    { nome: 'Academy', home: 102 },
+  ];
+  return config;
+}
+
+test('ramificações: descrição, etiquetas e destaques validados e montados', () => {
+  const result = validate(branchesConfig());
+  assert.equal(errorsOf(result).length, 0, JSON.stringify(result.issues, null, 2));
+  const [onboarding, lideranca] = result.data.times.find((t) => t.nome === 'Institucional').ramos;
+  assert.equal(onboarding.id, 'ramo-institucional-onboarding-e-cultura-xp');
+  assert.deepEqual(onboarding.etiquetas, ['Novos colaboradores']);
+  assert.equal(onboarding.destaques[0].url, 'https://exemplo.brightspace.com/d2l/home/301');
+  assert.equal(onboarding.destaques[1].url, null);
+  assert.equal(lideranca.url, null);
+  assert.ok(warningsOf(result).some((w) => w.field === 'destaques' && /Cultura XP/.test(w.message)));
+  assert.ok(warningsOf(result).some((w) => w.field === 'ramificacoes' && /sem o botão “Acessar”/.test(w.message)));
+});
+
+test('ramificações: recusa contagem nas etiquetas e campo errado no destaque; avisa acima de 4 destaques', () => {
+  const config = branchesConfig();
+  const branch = config.times[0].ramificacoes[0];
+  branch.etiquetas = ['2 Cursos'];
+  branch.destaques[0].link = 'x';
+  let messages = errorsOf(validate(config)).map((issue) => `${issue.field}: ${issue.message}`);
+  assert.equal(messages.length, 2, messages.join('\n'));
+  assert.ok(messages.some((m) => /etiquetas nº 1: Cita uma quantidade de cursos/.test(m)));
+  assert.ok(messages.some((m) => /destaques nº 1 → link: Este campo não existe/.test(m)));
+
+  const many = branchesConfig();
+  many.times[0].ramificacoes[0].destaques = Array.from({ length: 5 }, (_, i) => ({ nome: `Destaque ${i + 1}`, home: 400 + i }));
+  assert.ok(warningsOf(validate(many)).some((w) => /5 destaques; o recomendado é até 4/.test(w.message)));
+});
+
+test('card: ramificações viram etiquetas (sem números) que levam ao acordeão; link do time só no cabeçalho', () => {
+  const { data } = validate(branchesConfig());
+  const html = renderPage({ data, css: '', cssHash: 'sha256-x', script: 'assets/hub.js?v=1' });
+  assert.match(html, /<article class="time time--link time--com-ramos">\s*<div class="time__cabeca">/);
+  assert.match(html, /<li><a class="chip" href="#ramo-institucional-onboarding-e-cultura-xp">Onboarding e Cultura XP<\/a><\/li>/);
+  assert.match(html, /<article class="time time--link">/, 'time sem ramificações continua com o card todo clicável');
+  assert.doesNotMatch(html, /ramo__num|<ol|times__grade--arvore/, 'sem numeração e sem linhas de organograma');
+});
+
+test('seção do time: acordeão com a primeira ramificação aberta, destaques e botão Acessar', () => {
+  const { data } = validate(branchesConfig());
+  const html = renderPage({ data, css: '', cssHash: 'sha256-x', script: 'assets/hub.js?v=1' });
+  assert.match(html, /<section class="explorar" id="explorar-institucional" aria-labelledby="explorar-institucional-titulo">/);
+  assert.match(html, /<details class="ramo" id="ramo-institucional-onboarding-e-cultura-xp" name="explorar-institucional" open data-ramo/);
+  assert.match(html, /<details class="ramo" id="ramo-institucional-lideranca" name="explorar-institucional" data-ramo/);
+  assert.match(html, /<ul class="ramo__etiquetas" role="list"><li>Novos colaboradores<\/li><\/ul>/);
+  assert.match(html, /<a class="destaque" href="https:\/\/exemplo\.brightspace\.com\/d2l\/home\/301" target="_top"><span class="destaque__tipo">Curso<\/span>/);
+  assert.match(html, /<div class="destaque destaque--em-breve">.*Cultura XP.*<span class="destaque__selo">Em breve<\/span>/);
+  assert.match(html, /<a class="ramo__acessar" href="https:\/\/exemplo\.brightspace\.com\/d2l\/home\/201" target="_top">Acessar Onboarding e Cultura XP/);
+  assert.match(html, /<p class="ramo__descricao ramo__descricao--vazia">Em breve<\/p>/, 'ramificação sem conteúdo mostra "Em breve"');
+  assert.equal((html.match(/<section class="explorar"/g) ?? []).length, 1, 'só times com ramificações ganham seção');
+});
+
+test('com ramificações, o hub.js entra mesmo com a busca desligada', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hub-ramos-'));
+  try {
+    const config = branchesConfig();
+    config.busca = { aPartirDe: 0, placeholder: 'Buscar' };
+    const file = join(dir, 'ramos.config.mjs');
+    writeFileSync(file, `export default ${JSON.stringify(config)};\n`);
+    const site = await generateSite({ configFile: file });
+    assert.equal(site.ok, true, JSON.stringify(site.issues, null, 2));
+    assert.match(site.html, /<script src="assets\/hub\.js\?v=[0-9a-f]{10}" defer><\/script>/);
+    assert.doesNotMatch(site.html, /data-busca-area/, 'sem caixa de busca');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('VLibras: desligado sem o bloco acessibilidade; valor inválido é recusado', () => {
   assert.equal(validate(baseConfig()).data.acessibilidade.vlibras, false);
   const result = validate(baseConfig({ acessibilidade: { vlibras: 'sim' } }));
@@ -293,7 +433,7 @@ test('a página da demo: hash do CSS confere com a CSP, logos publicados, links 
   assert.doesNotMatch(site.html, /class="topo/, 'sem barra branca no topo');
   assert.ok(site.files.has('assets/img/exemplo-logo-time.svg'));
   assert.ok(site.files.has('assets/img/exemplo-logo-marca.svg'));
-  assert.match(site.html, /class="times__grade times__grade--fixa"/);
+  assert.match(site.html, /class="times__grade times__grade--poucos"/);
   assert.doesNotMatch(site.html, /<script/, '3 times: sem busca, sem script');
   assert.doesNotMatch(site.html, /\bcursos?\b/i);
 });

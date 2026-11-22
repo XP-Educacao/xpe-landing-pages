@@ -42,8 +42,9 @@ export async function generateSite({ configFile = CONFIG_FILE } = {}) {
   const css = compactCss(readFileSync(join(SRC_DIR, 'estilos.css'), 'utf8'));
   const files = new Map();
 
+  /* hub.js: busca e, com ramificações, abrir o acordeão certo ao clicar numa etiqueta do card. */
   let script = '';
-  if (data.busca.ativa) {
+  if (data.busca.ativa || data.times.some((team) => team.ramos.length > 0)) {
     const js = readFileSync(join(SRC_DIR, 'hub.js'));
     files.set('assets/hub.js', js);
     script = `assets/hub.js?v=${version(js)}`;

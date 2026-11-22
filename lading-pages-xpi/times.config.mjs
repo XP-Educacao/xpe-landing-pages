@@ -47,19 +47,22 @@ export default {
     titulo: 'Escolha o seu time',
     /* Frase abaixo do título. Vazio = não exibe. */
     subtitulo: 'Cada time da XP Inc. tem uma home própria no D2L. Selecione o seu para continuar.',
-    /* Texto no rodapé de cada card. */
+    /* Texto que leva à home do time, no card. */
     botao: 'Acessar home',
-    /* Selo dos times que ainda não têm home cadastrada. */
+    /* Selo dos times e destaques que ainda não têm home cadastrada. */
     emBreve: 'Em breve',
+    /* Título pequeno acima das ramificações (no card e na seção do time). Vazio = não exibe. */
+    ramificacoes: 'Disponível neste time',
     /* Linha no fim da página. Vazio = não exibe. */
     rodape: 'Não encontrou o seu time? Procure a pessoa responsável pelos treinamentos da sua área.',
   },
 
   busca: {
-    /* A caixa de busca aparece quando o hub tem pelo menos este número de times. 0 = nunca. */
-    aPartirDe: 8,
+    /* A caixa de busca procura times, ramificações e destaques, e aparece quando o hub tem pelo
+       menos este número de times. 1 = sempre; 0 = nunca. */
+    aPartirDe: 1,
     /* Texto dentro da caixa de busca. */
-    placeholder: 'Buscar time',
+    placeholder: 'Buscar time ou tema',
   },
 
   acessibilidade: {
@@ -74,7 +77,7 @@ export default {
   /* Ordem dos cards:
        'alfabetica' → por nome, automaticamente (recomendado: time novo entra em qualquer lugar da lista)
        'manual'     → na ordem em que os times aparecem abaixo */
-  ordem: 'alfabetica',
+  ordem: 'manual',
 
   /*
    * TIMES — um bloco { … } por time. Para adicionar, copie um bloco; para remover, apague o bloco.
@@ -90,8 +93,54 @@ export default {
    *                  240 px de largura. Vazio = mostra a sigla.
    *   sigla          (opcional) Até 3 letras, exibidas quando não há logo. Sem ela, sai das iniciais.
    *   palavrasChave  (opcional) Outros nomes que as pessoas digitam na busca. Ex.: ['TI', 'tech'].
+   *   ramificacoes   (opcional) O que está disponível no time. No card, viram etiquetas
+   *                  clicáveis; abaixo dos cards, o time ganha uma seção em acordeão (uma
+   *                  ramificação por linha, a primeira já aberta). Para criar, copie um bloco;
+   *                  para excluir, apague; a ordem da lista é a ordem na página.
+   *
+   *     Campos de cada ramificação (só o nome é obrigatório):
+   *       nome           Título da linha do acordeão. Até 60 caracteres.
+   *       descricao      Texto que aparece ao abrir. Até 300 caracteres.
+   *       home           Link do botão "Acessar" (endereço completo do D2L). Vazio = sem botão.
+   *       etiquetas      Pílulas curtas, até 4. Ex.: ['Novos colaboradores', 'Obrigatório'].
+   *                      Não use contagens ("12 cursos"): ficam desatualizadas e o check recusa.
+   *       destaques      Alguns exemplos do que há dentro, em cards. Até 4 (é vitrine, não
+   *                      catálogo). Cada um: { tipo, nome, categoria, duracao, nivel, home }
+   *                        tipo: 'Curso', 'Trilha', 'Vídeo'… · nome: obrigatório
+   *                        categoria: ex. 'Cultura' · duracao: ex. '2 horas' · nivel: ex. 'Introdutório'
+   *                        home: link do card ('' = aparece como "Em breve")
+   *       palavrasChave  Outros nomes para a busca.
+   *
+   *     São áreas e temas, não cursos: até 8 ramificações por time (acima disso, o check avisa).
    */
   times: [
+    {
+      nome: 'Institucional',
+      home: 'https://xpetest.brightspace.com/d2l/home/6787',
+      descricao: '',
+      logo: 'xp-inc-gente-e-cultura.png',
+      /* Quem ainda procurar pelo nome antigo encontra o time. */
+      palavrasChave: ['Gente e Cultura'],
+      ramificacoes: [
+        {
+          nome: 'Onboarding e Cultura XP',
+          /* ⚠ EXEMPLO: descrição, etiqueta e destaques abaixo só mostram o formato.
+             Troque pelos reais (ou apague) antes de divulgar. */
+          descricao: 'Primeiros passos na XP: quem somos, como trabalhamos e o que esperar das primeiras semanas.',
+          home: '',
+          etiquetas: ['Novos colaboradores'],
+          destaques: [
+            { tipo: 'Curso', nome: 'Boas-vindas à XP Inc.', categoria: 'Onboarding', duracao: '1 hora', nivel: 'Introdutório', home: '' },
+            { tipo: 'Trilha', nome: 'Cultura e valores XP', categoria: 'Cultura', nivel: 'Introdutório', home: '' },
+          ],
+        },
+        { nome: 'Liderança', home: '' },
+        { nome: 'Banco de Atacado', home: '' },
+        { nome: 'B2B', home: '' },
+        { nome: 'Tecnologia', home: '' },
+        { nome: 'Outros: Xtags, Jovem Aprendiz', home: '' },
+      ],
+    },
     {
       nome: 'Academy',
       home: 'https://xpetest.brightspace.com/d2l/home/6786',
@@ -103,12 +152,6 @@ export default {
       home: 'https://xpetest.brightspace.com/d2l/home/6788',
       descricao: '',
       logo: 'xp-inc-atendimento.png',
-    },
-    {
-      nome: 'Gente e Cultura',
-      home: 'https://xpetest.brightspace.com/d2l/home/6787',
-      descricao: '',
-      logo: 'xp-inc-gente-e-cultura.png',
     },
   ],
 };
