@@ -7,11 +7,12 @@
  *     estica a área clicável: para o card todo (time sem ramificações) ou só para o cabeçalho.
  *   - Ramificações: no card, viram etiquetas clicáveis ("o que tem neste time"); abaixo dos
  *     cards, cada time com ramificações ganha uma seção em acordeão (<details>), com descrição,
- *     etiquetas, destaques em card e o botão "Acessar". O acordeão funciona sem JavaScript.
+ *     etiquetas, os caminhos de aprendizagem (trilhas) com os cards dos cursos e o botão
+ *     "Acessar". O acordeão funciona sem JavaScript.
  *   - O logo do time é decorativo (alt vazio): o nome já está no título do card.
  *   - CSS embutido e liberado pelo hash na Content-Security-Policy: a página não carrega nada
  *     de fora e nenhum texto da config consegue injetar script ou estilo.
- *   - A busca (times, ramificações e destaques) é montada pelo src/hub.js a partir do próprio
+ *   - A busca (times, ramificações, trilhas e cursos) é montada pelo src/hub.js a partir do próprio
  *     HTML; sem JavaScript a caixa fica escondida e o resto da página funciona igual.
  */
 import { escapeAttr as attr, escapeHtml as html, slugify } from './text.mjs';
@@ -69,6 +70,7 @@ const ICON_NEW_TAB = SVG(`<path d="M14 4h6v6m0-6-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1
 const ICON_CHEVRON = SVG(`<path d="m6 9 6 6 6-6" ${STROKE}/>`);
 const ICON_CLOCK = SVG(`<circle cx="12" cy="12" r="8" ${STROKE}/><path d="M12 8v4l2.5 2" ${STROKE}/>`);
 const ICON_LEVEL = SVG(`<path d="M6 18v-4m6 4V10m6 8V6" ${STROKE}/>`);
+const ICON_REUSE = SVG(`<path d="m17 2 4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4m14-5v2a4 4 0 0 1-4 4H3" ${STROKE}/>`);
 
 function linkAttributes(target) {
   if (target === '_blank') return ' target="_blank" rel="noopener noreferrer"';
@@ -144,25 +146,58 @@ function renderTeam(team, context) {
           </li>`;
 }
 
-/** Um destaque: card com tipo, duração, nível, categoria e nome (como os cards da referência). */
-function renderHighlight(destaque, ramo, team, { textos, d2l }) {
-  const meta = [
-    destaque.duracao ? `<span class="destaque__info">${ICON_CLOCK}${html(destaque.duracao)}</span>` : '',
-    destaque.nivel ? `<span class="destaque__info">${ICON_LEVEL}${html(destaque.nivel)}</span>` : '',
-  ].join('');
-  const inner = [
-    destaque.tipo ? `<span class="destaque__tipo">${html(destaque.tipo)}</span>` : '',
-    meta ? `<span class="destaque__meta">${meta}</span>` : '',
-    destaque.categoria ? `<span class="destaque__categoria">${html(destaque.categoria)}</span>` : '',
-    `<span class="destaque__nome">${html(destaque.nome)}</span>`,
-  ].join('');
-  const data = `data-destaque data-nome="${attr(destaque.nome)}" data-busca="${attr(destaque.busca)}" data-contexto="${attr(`Destaque em ${ramo.nome} · ${team.nome}`)}"`;
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
-  if (!destaque.url) {
-    return `                  <li class="destaques__item" ${data}><div class="destaque destaque--em-breve">${inner}<span class="destaque__rodape"><span class="destaque__selo">${html(textos.emBreve)}</span></span></div></li>`;
+/**
+ * Um curso: card com o nome e o link para a home dele. "Reaproveitado" (ícone + texto discreto em
+ * verde-água) quando o mesmo curso está em mais de uma trilha da ramificação.
+ * O mesmo curso aparece em cada trilha em que está; data-id permite à busca listar uma vez só.
+ */
+function renderCourse(curso, ramo, team, { textos, d2l }) {
+  const reused = curso.trilhas.length > 1;
+  const meta = [
+    curso.duracao ? `<span class="curso__info">${ICON_CLOCK}${html(curso.duracao)}</span>` : '',
+    curso.nivel ? `<span class="curso__info">${ICON_LEVEL}${html(curso.nivel)}</span>` : '',
+  ].join('');
+  const reuseTitle = reused ? ` title="${attr(`Também em: ${curso.trilhas.join(', ')}`)}"` : '';
+  const inner = [
+    `<span class="curso__topo"><span class="curso__tipo">Curso</span>${reused ? `<span class="curso__reuso"${reuseTitle}>${ICON_REUSE}Reaproveitado</span>` : ''}</span>`,
+    meta ? `<span class="curso__meta">${meta}</span>` : '',
+    curso.categoria ? `<span class="curso__categoria">${html(curso.categoria)}</span>` : '',
+    `<span class="curso__nome">${html(curso.nome)}</span>`,
+  ].join('');
+  const data = `data-curso data-id="${attr(curso.id)}" data-nome="${attr(curso.nome)}" data-busca="${attr(curso.busca)}" data-contexto="${attr(`Curso em ${ramo.nome} · ${team.nome}`)}"`;
+  const item = `cursos__item${reused ? ' cursos__item--reuso' : ''}`;
+
+  if (!curso.url) {
+    return `                      <li class="${item}" ${data}><div class="curso curso--em-breve">${inner}<span class="curso__rodape"><span class="curso__selo">${html(textos.emBreve)}</span></span></div></li>`;
   }
   const { icon, srNewTab } = linkExtras(d2l);
-  return `                  <li class="destaques__item" ${data}><a class="destaque" href="${attr(destaque.url)}"${linkAttributes(d2l.abrirEm)}>${inner}${srNewTab}<span class="destaque__rodape" aria-hidden="true">${icon}</span></a></li>`;
+  return `                      <li class="${item}" ${data}><a class="curso" href="${attr(curso.url)}"${linkAttributes(d2l.abrirEm)}>${inner}${srNewTab}<span class="curso__rodape" aria-hidden="true">${icon}</span></a></li>`;
+}
+
+function renderCourseList(cursos, ramo, team, context) {
+  return `<ul class="cursos" role="list">
+${cursos.map((curso) => renderCourse(curso, ramo, team, context)).join('\n')}
+                    </ul>`;
+}
+
+/** Uma trilha (caminho de aprendizagem): nome, quantos cursos (calculado) e os cards dos cursos. */
+function renderTrail(trilha, ramo, team, context) {
+  const { d2l } = context;
+  let access = '';
+  if (trilha.url) {
+    const { icon, srNewTab } = linkExtras(d2l);
+    access = `<a class="trilha__acessar" href="${attr(trilha.url)}"${linkAttributes(d2l.abrirEm)}>Acessar trilha${srNewTab}${icon}</a>`;
+  }
+  const description = trilha.descricao ? `\n                    <p class="trilha__descricao">${html(trilha.descricao)}</p>` : '';
+  return `                <section class="trilha" id="${attr(trilha.id)}" tabindex="-1" aria-labelledby="${attr(`${trilha.id}-nome`)}" data-trilha data-nome="${attr(trilha.nome)}" data-busca="${attr(trilha.busca)}" data-contexto="${attr(`Caminho de aprendizagem em ${ramo.nome} · ${team.nome}`)}">
+                  <div class="trilha__topo">
+                    <p class="trilha__rotulo">Caminho de aprendizagem · ${plural(trilha.cursos.length, 'curso', 'cursos')}</p>
+                    <h3 class="trilha__nome" id="${attr(`${trilha.id}-nome`)}">${html(trilha.nome)}</h3>${access}${description}
+                  </div>
+                  ${renderCourseList(trilha.cursos, ramo, team, context)}
+                </section>`;
 }
 
 /** Uma ramificação: item do acordeão. A primeira do time já vem aberta. */
@@ -173,16 +208,24 @@ function renderBranch(ramo, ramoIndex, team, context) {
     ? `\n                <ul class="ramo__etiquetas" role="list">${ramo.etiquetas.map((tag) => `<li>${html(tag)}</li>`).join('')}</ul>`
     : '';
   const description = ramo.descricao ? `\n                <p class="ramo__descricao">${html(ramo.descricao)}</p>` : '';
-  const highlights = ramo.destaques.length
-    ? `\n                <ul class="destaques" role="list">\n${ramo.destaques.map((d) => renderHighlight(d, ramo, team, context)).join('\n')}\n                </ul>`
+  /* Caminhos de aprendizagem e, depois, os cursos cadastrados que não estão em nenhuma trilha. */
+  const trails = ramo.trilhas.length
+    ? `\n                <p class="ramo__secao">Caminhos de aprendizagem · ${plural(ramo.trilhas.length, 'trilha', 'trilhas')} · ${plural(ramo.cursos.length, 'curso', 'cursos')}</p>
+                <div class="trilhas">
+${ramo.trilhas.map((trilha) => renderTrail(trilha, ramo, team, context)).join('\n')}
+                </div>`
+    : '';
+  const loose = ramo.avulsos.length
+    ? `\n                <p class="ramo__secao">${ramo.trilhas.length ? 'Cursos fora de trilhas' : 'Cursos'}</p>
+                ${renderCourseList(ramo.avulsos, ramo, team, context)}`
     : '';
   let access = '';
   if (ramo.url) {
     const { icon, srNewTab } = linkExtras(d2l);
     access = `\n                <a class="ramo__acessar" href="${attr(ramo.url)}"${linkAttributes(d2l.abrirEm)}>Acessar ${html(ramo.nome)}${srNewTab}${icon}</a>`;
   }
-  const body = tags || description || highlights || access
-    ? `${tags}${description}${highlights}${access}`
+  const body = tags || description || trails || loose || access
+    ? `${tags}${description}${trails}${loose}${access}`
     : `\n                <p class="ramo__descricao ramo__descricao--vazia">${html(textos.emBreve)}</p>`;
 
   return `            <details class="ramo" id="${attr(ramo.id)}" name="${attr(group)}"${ramoIndex === 0 ? ' open' : ''} data-ramo data-nome="${attr(ramo.nome)}" data-busca="${attr(ramo.busca)}" data-contexto="${attr(`Ramificação de ${team.nome}`)}">
@@ -251,7 +294,7 @@ export function renderPage({ data, css, cssHash, script, vlibras = '' }) {
               <input class="busca__input" id="busca-times" type="search" placeholder="${attr(busca.placeholder)}" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-controls="busca-resultados" aria-describedby="busca-dica" aria-keyshortcuts="/" />
               <kbd class="busca__atalho" aria-hidden="true">/</kbd>
             </div>
-            <p class="sr-only" id="busca-dica">Os resultados aparecem logo abaixo, com times, ramificações e destaques. Use as setas para percorrê-los.</p>
+            <p class="sr-only" id="busca-dica">Os resultados aparecem logo abaixo, com times, ramificações, trilhas e cursos. Use as setas para percorrê-los.</p>
             <p class="sr-only" id="busca-status" role="status"></p>
             <div class="busca__painel" id="busca-resultados" data-busca-painel hidden>
               <ul class="busca__lista" data-busca-lista></ul>

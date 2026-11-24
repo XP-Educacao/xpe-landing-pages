@@ -16,12 +16,15 @@ import { courseCountIn, hasHtml, makeInitials, normalizeSearch, slugify } from '
 export const OPEN_TARGETS = ['_top', '_blank', '_self'];
 export const ORDERS = ['alfabetica', 'manual'];
 export const TEAM_FIELDS = ['nome', 'home', 'descricao', 'logo', 'sigla', 'palavrasChave', 'ramificacoes'];
-export const BRANCH_FIELDS = ['nome', 'descricao', 'home', 'etiquetas', 'destaques', 'palavrasChave'];
-export const HIGHLIGHT_FIELDS = ['tipo', 'nome', 'categoria', 'duracao', 'nivel', 'home'];
-/* Ramificações são portas de entrada (áreas, temas) e destaques são só alguns exemplos do que
-   há dentro delas: o hub não é catálogo. Acima destes números, o check avisa (não bloqueia). */
+export const BRANCH_FIELDS = ['nome', 'descricao', 'home', 'etiquetas', 'cursos', 'trilhas', 'palavrasChave'];
+export const COURSE_ITEM_FIELDS = ['nome', 'home', 'categoria', 'duracao', 'nivel', 'palavrasChave'];
+export const TRAIL_FIELDS = ['nome', 'descricao', 'home', 'cursos', 'palavrasChave'];
+/* Estrutura do Hub Admin: time → ramificação → trilhas (caminhos de aprendizagem) → cursos.
+   Cada curso é cadastrado uma vez na ramificação e reaproveitado nas trilhas pelo nome.
+   Acima destes números, o check avisa (não bloqueia): é para a página continuar navegável. */
 export const MAX_BRANCHES = 8;
-export const MAX_HIGHLIGHTS = 4;
+export const MAX_TRAILS = 8;
+export const MAX_TRAIL_COURSES = 12;
 export const MAX_TAGS = 4;
 
 const SECTIONS = {
@@ -119,8 +122,8 @@ export function validateConfig(raw, { imagesDir }) {
       if (COURSE_FIELD.test(plainKey(key))) {
         error(
           field,
-          'Este campo lista ou conta cursos. O hub mostra só times: os cursos ficam na home de cada time no D2L, e qualquer lista ou número aqui ficaria desatualizado.',
-          `Apague o campo ${key}.`,
+          'Cursos e trilhas não ficam neste nível. No hub, eles ficam dentro de uma ramificação: cada curso é cadastrado uma vez em "cursos" e as trilhas citam o nome dele em "trilhas".',
+          `Mova o campo ${key} para dentro de um bloco de ramificacoes (veja o modelo no README). Contagens não são escritas à mão: o hub calcula.`,
         );
       } else {
         error(field, 'Este campo não existe.', `Confira a grafia. Campos aceitos aqui: ${allowed.join(', ')}.`);
@@ -255,7 +258,7 @@ export function validateConfig(raw, { imagesDir }) {
   const teams = [];
   const emptyHome = [];
   const emptyBranches = [];
-  const emptyHighlights = [];
+  const emptyCourses = [];
   const waitingBase = [];
   const seenNames = new Map();
   const seenUrls = new Map();
@@ -381,7 +384,6 @@ export function validateConfig(raw, { imagesDir }) {
             const branchKeywords = readKeywords(branch.palavrasChave, `${branchLabel} → palavrasChave`);
             const branchHome = resolveHome(branch.home, `${branchLabel} → home`);
             const where = `${name || label} → ${branchName || `nº ${branchIndex + 1}`}`;
-            if (branchHome.pending === 'vazio') emptyBranches.push(where);
             if (branchHome.pending === 'sem-endereco') waitingBase.push(where);
             if (branchName) {
               const key = normalizeSearch(branchName);
@@ -407,55 +409,155 @@ export function validateConfig(raw, { imagesDir }) {
               }
             }
 
-            /* Destaques: alguns exemplos do que há na ramificação, em cards (como na referência). */
-            const highlights = [];
-            if (branch.destaques !== undefined && branch.destaques !== null) {
-              const highlightsField = `${branchLabel} → destaques`;
-              if (!Array.isArray(branch.destaques)) {
-                error(highlightsField, 'Precisa ser uma lista [ … ].', "Exemplo: destaques: [ { tipo: 'Curso', nome: 'Boas-vindas', home: 12345 }, ],");
+            const branchId = `${slugify(name || `time-${index + 1}`)}-${slugify(branchName || `${branchIndex + 1}`)}`;
+
+            /* Cursos: cadastrados UMA vez por ramificação (nome + link). As trilhas só citam o nome,
+               então trocar o link de um curso atualiza todas as trilhas em que ele aparece. */
+            const courses = [];
+            const courseByKey = new Map();
+            if (branch.cursos !== undefined && branch.cursos !== null) {
+              const coursesField = `${branchLabel} → cursos`;
+              if (!Array.isArray(branch.cursos)) {
+                error(coursesField, 'Precisa ser uma lista [ … ].', "Exemplo: cursos: [ { nome: 'Curso A', home: 'https://…/d2l/home/6838' }, ],");
               } else {
-                if (branch.destaques.length > MAX_HIGHLIGHTS) {
-                  warning(
-                    highlightsField,
-                    `Tem ${branch.destaques.length} destaques; o recomendado é até ${MAX_HIGHLIGHTS}. Destaque é vitrine, não catálogo: o restante fica na home da ramificação.`,
-                    'Deixe só os mais importantes.',
-                  );
-                }
-                branch.destaques.forEach((highlight, highlightIndex) => {
-                  const highlightLabel = `${highlightsField} nº ${highlightIndex + 1}`;
-                  if (!isPlainObject(highlight)) {
-                    error(highlightLabel, 'Não é um bloco { … }.', "Cada destaque fica entre chaves: { tipo: 'Curso', nome: 'Boas-vindas', home: 12345 },");
+                branch.cursos.forEach((course, courseIndex) => {
+                  const courseLabel =
+                    isPlainObject(course) && typeof course.nome === 'string' && course.nome.trim()
+                      ? `${coursesField} nº ${courseIndex + 1} («${course.nome.trim()}»)`
+                      : `${coursesField} nº ${courseIndex + 1}`;
+                  if (!isPlainObject(course)) {
+                    error(courseLabel, 'Não é um bloco { … }.', "Cada curso fica entre chaves: { nome: 'Curso A', home: 'https://…/d2l/home/6838' },");
                     return;
                   }
-                  checkKeys(highlight, HIGHLIGHT_FIELDS, highlightLabel);
-                  const highlightName = readText(highlight.nome, `${highlightLabel} → nome`, { required: true, max: 80 });
-                  const highlightHome = resolveHome(highlight.home, `${highlightLabel} → home`);
-                  const highlightWhere = `${where} → ${highlightName || `destaque nº ${highlightIndex + 1}`}`;
-                  if (highlightHome.pending === 'vazio') emptyHighlights.push(highlightWhere);
-                  if (highlightHome.pending === 'sem-endereco') waitingBase.push(highlightWhere);
+                  checkKeys(course, COURSE_ITEM_FIELDS, courseLabel);
+                  const courseName = readText(course.nome, `${courseLabel} → nome`, { required: true, max: 80 });
+                  const key = normalizeSearch(courseName);
+                  if (courseName && courseByKey.has(key)) {
+                    error(
+                      `${courseLabel} → nome`,
+                      `Repete o curso «${courseByKey.get(key).nome}» desta ramificação.`,
+                      'Cada curso é cadastrado uma vez só. Para usá-lo em várias trilhas, cite o nome dele em cada trilha.',
+                    );
+                    return;
+                  }
+                  const courseHome = resolveHome(course.home, `${courseLabel} → home`);
+                  const courseWhere = `${where} → ${courseName || `curso nº ${courseIndex + 1}`}`;
+                  if (courseHome.pending === 'vazio') emptyCourses.push(courseWhere);
+                  if (courseHome.pending === 'sem-endereco') waitingBase.push(courseWhere);
                   const extra = {
-                    tipo: readText(highlight.tipo, `${highlightLabel} → tipo`, { max: 20 }),
-                    categoria: readText(highlight.categoria, `${highlightLabel} → categoria`, { max: 30 }),
-                    duracao: readText(highlight.duracao, `${highlightLabel} → duracao`, { max: 20 }),
-                    nivel: readText(highlight.nivel, `${highlightLabel} → nivel`, { max: 20 }),
+                    categoria: readText(course.categoria, `${courseLabel} → categoria`, { max: 30 }),
+                    duracao: readText(course.duracao, `${courseLabel} → duracao`, { max: 20 }),
+                    nivel: readText(course.nivel, `${courseLabel} → nivel`, { max: 20 }),
                   };
-                  highlights.push({
-                    nome: highlightName,
+                  const courseKeywords = readKeywords(course.palavrasChave, `${courseLabel} → palavrasChave`);
+                  const entry = {
+                    id: `curso-${branchId}-${slugify(courseName || `${courseIndex + 1}`)}`,
+                    nome: courseName,
                     ...extra,
-                    url: highlightHome.url,
-                    busca: normalizeSearch([highlightName, extra.tipo, extra.categoria].join(' ')),
+                    url: courseHome.url,
+                    trilhas: [],
+                    busca: normalizeSearch([courseName, extra.categoria, ...courseKeywords].join(' ')),
+                  };
+                  if (courseName) courseByKey.set(key, entry);
+                  courses.push(entry);
+                });
+              }
+            }
+
+            /* Trilhas (caminhos de aprendizagem): listas de cursos desta ramificação, pelo nome. */
+            const trails = [];
+            if (branch.trilhas !== undefined && branch.trilhas !== null) {
+              const trailsField = `${branchLabel} → trilhas`;
+              if (!Array.isArray(branch.trilhas)) {
+                error(trailsField, 'Precisa ser uma lista [ … ].', "Exemplo: trilhas: [ { nome: 'Trilhas de Liderança ABC', cursos: ['Curso A', 'Curso B'] }, ],");
+              } else {
+                if (branch.trilhas.length > MAX_TRAILS) {
+                  warning(trailsField, `Tem ${branch.trilhas.length} trilhas; o recomendado é até ${MAX_TRAILS} por ramificação.`, 'Se passar disso, vale dividir a ramificação em duas.');
+                }
+                const seenTrails = new Map();
+                branch.trilhas.forEach((trail, trailIndex) => {
+                  const trailLabel =
+                    isPlainObject(trail) && typeof trail.nome === 'string' && trail.nome.trim()
+                      ? `${trailsField} nº ${trailIndex + 1} («${trail.nome.trim()}»)`
+                      : `${trailsField} nº ${trailIndex + 1}`;
+                  if (!isPlainObject(trail)) {
+                    error(trailLabel, 'Não é um bloco { … }.', "Cada trilha fica entre chaves: { nome: 'Trilhas Área X', cursos: ['Curso 1', 'Curso 2'] },");
+                    return;
+                  }
+                  checkKeys(trail, TRAIL_FIELDS, trailLabel);
+                  const trailName = readText(trail.nome, `${trailLabel} → nome`, { required: true, max: 80 });
+                  const trailDescription = readText(trail.descricao, `${trailLabel} → descricao`, { max: 200 });
+                  const trailKeywords = readKeywords(trail.palavrasChave, `${trailLabel} → palavrasChave`);
+                  /* Link da trilha é opcional (o caminho de aprendizagem pode não ter página própria). */
+                  const trailHome = resolveHome(trail.home, `${trailLabel} → home`);
+                  if (trailHome.pending === 'sem-endereco') waitingBase.push(`${where} → ${trailName}`);
+                  if (trailName) {
+                    const key = normalizeSearch(trailName);
+                    if (seenTrails.has(key)) {
+                      error(`${trailLabel} → nome`, `Repete a trilha nº ${seenTrails.get(key)} desta ramificação.`, 'Apague uma delas ou diferencie os nomes.');
+                    } else seenTrails.set(key, trailIndex + 1);
+                  }
+
+                  const members = [];
+                  if (!Array.isArray(trail.cursos) || trail.cursos.length === 0) {
+                    error(`${trailLabel} → cursos`, 'A trilha precisa de uma lista com os nomes dos cursos dela.', "Exemplo: cursos: ['Curso A', 'Curso B', 'Curso C'],");
+                  } else {
+                    if (trail.cursos.length > MAX_TRAIL_COURSES) {
+                      warning(`${trailLabel} → cursos`, `Tem ${trail.cursos.length} cursos; o recomendado é até ${MAX_TRAIL_COURSES} por trilha.`, 'Se passar disso, vale dividir a trilha.');
+                    }
+                    trail.cursos.forEach((reference, referenceIndex) => {
+                      const referenceField = `${trailLabel} → cursos nº ${referenceIndex + 1}`;
+                      if (typeof reference !== 'string' || !reference.trim()) {
+                        error(referenceField, 'Precisa ser o nome de um curso, entre aspas.', "Exemplo: 'Curso A'");
+                        return;
+                      }
+                      const course = courseByKey.get(normalizeSearch(reference));
+                      if (!course) {
+                        error(
+                          referenceField,
+                          `O curso «${reference.trim()}» não está na lista cursos desta ramificação.`,
+                          courses.length > 0
+                            ? `Confira a grafia. Cursos cadastrados aqui: ${courses.map((c) => `«${c.nome}»`).join(', ')}. Se for um curso novo, cadastre-o em cursos.`
+                            : 'Cadastre o curso na lista cursos desta ramificação (nome e home) e cite o nome dele aqui.',
+                        );
+                        return;
+                      }
+                      if (members.includes(course)) {
+                        warning(referenceField, `O curso «${course.nome}» aparece duas vezes nesta trilha.`, 'Apague a repetição.');
+                        return;
+                      }
+                      members.push(course);
+                      course.trilhas.push(trailName);
+                    });
+                  }
+
+                  trails.push({
+                    id: `trilha-${branchId}-${slugify(trailName || `${trailIndex + 1}`)}`,
+                    nome: trailName,
+                    descricao: trailDescription,
+                    url: trailHome.url,
+                    cursos: members,
+                    busca: normalizeSearch([trailName, ...trailKeywords].join(' ')),
                   });
                 });
               }
             }
 
+            /* Ramificação sem nada (sem home, descrição, cursos nem trilhas) aparece como "Em breve". */
+            if (!branchHome.url && !branchDescription && courses.length === 0 && trails.length === 0) {
+              emptyBranches.push(where);
+            }
+
             branches.push({
-              id: `ramo-${slugify(name || `time-${index + 1}`)}-${slugify(branchName || `${branchIndex + 1}`)}`,
+              id: `ramo-${branchId}`,
               nome: branchName,
               descricao: branchDescription,
               url: branchHome.url,
               etiquetas: tags,
-              destaques: highlights,
+              cursos: courses,
+              trilhas: trails,
+              /* Cursos cadastrados que não estão em nenhuma trilha: aparecem num grupo à parte. */
+              avulsos: courses.filter((course) => course.trilhas.length === 0),
               busca: normalizeSearch([branchName, ...branchKeywords, ...tags].join(' ')),
             });
           });
@@ -494,16 +596,16 @@ export function validateConfig(raw, { imagesDir }) {
     const many = emptyBranches.length > 1;
     warning(
       'ramificacoes',
-      `${emptyBranches.length} ${many ? 'ramificações estão' : 'ramificação está'} sem home e ${many ? 'aparecem' : 'aparece'} sem o botão “Acessar”: ${listNames(emptyBranches)}.`,
-      'Preencha o campo home da ramificação com o endereço (ou o número) dela no D2L.',
+      `${emptyBranches.length} ${many ? 'ramificações ainda estão vazias' : 'ramificação ainda está vazia'} (sem home, descrição, cursos ou trilhas) e ${many ? 'aparecem' : 'aparece'} como “${texts.emBreve || 'Em breve'}” ao abrir: ${listNames(emptyBranches)}.`,
+      'Preencha a home da ramificação ou cadastre os cursos e as trilhas dela.',
     );
   }
-  if (emptyHighlights.length > 0) {
-    const many = emptyHighlights.length > 1;
+  if (emptyCourses.length > 0) {
+    const many = emptyCourses.length > 1;
     warning(
-      'destaques',
-      `${emptyHighlights.length} ${many ? 'destaques estão' : 'destaque está'} sem home e ${many ? 'aparecem' : 'aparece'} como “${texts.emBreve || 'Em breve'}”: ${listNames(emptyHighlights)}.`,
-      'Preencha o campo home do destaque com o endereço (ou o número) dele no D2L.',
+      'cursos',
+      `${emptyCourses.length} ${many ? 'cursos estão' : 'curso está'} sem home e ${many ? 'aparecem' : 'aparece'} como “${texts.emBreve || 'Em breve'}” nas trilhas: ${listNames(emptyCourses)}.`,
+      'Preencha o campo home do curso com o endereço (ou o número) dele no D2L.',
     );
   }
 

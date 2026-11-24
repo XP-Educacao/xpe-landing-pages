@@ -49,7 +49,7 @@ export default {
     subtitulo: 'Cada time da XP Inc. tem uma home própria no D2L. Selecione o seu para continuar.',
     /* Texto que leva à home do time, no card. */
     botao: 'Acessar home',
-    /* Selo dos times e destaques que ainda não têm home cadastrada. */
+    /* Selo dos times, cursos e ramificações vazias que ainda não têm home cadastrada. */
     emBreve: 'Em breve',
     /* Título pequeno acima das ramificações (no card e na seção do time). Vazio = não exibe. */
     ramificacoes: 'Disponível neste time',
@@ -58,8 +58,8 @@ export default {
   },
 
   busca: {
-    /* A caixa de busca procura times, ramificações e destaques, e aparece quando o hub tem pelo
-       menos este número de times. 1 = sempre; 0 = nunca. */
+    /* A caixa de busca procura times, ramificações, trilhas e cursos, e aparece quando o hub tem
+       pelo menos este número de times. 1 = sempre; 0 = nunca. */
     aPartirDe: 1,
     /* Texto dentro da caixa de busca. */
     placeholder: 'Buscar time ou tema',
@@ -103,20 +103,26 @@ export default {
    *       descricao      Texto que aparece ao abrir. Até 300 caracteres.
    *       home           Link do botão "Acessar" (endereço completo do D2L). Vazio = sem botão.
    *       etiquetas      Pílulas curtas, até 4. Ex.: ['Novos colaboradores', 'Obrigatório'].
-   *                      Não use contagens ("12 cursos"): ficam desatualizadas e o check recusa.
-   *       destaques      Alguns exemplos do que há dentro, em cards. Até 4 (é vitrine, não
-   *                      catálogo). Cada um: { tipo, nome, categoria, duracao, nivel, home }
-   *                        tipo: 'Curso', 'Trilha', 'Vídeo'… · nome: obrigatório
-   *                        categoria: ex. 'Cultura' · duracao: ex. '2 horas' · nivel: ex. 'Introdutório'
-   *                        home: link do card ('' = aparece como "Em breve")
+   *                      Não escreva contagens ("12 cursos"): o hub calcula sozinho.
+   *       cursos         CADASTRE CADA CURSO UMA VEZ, com o link dele:
+   *                        { nome: 'Curso A', home: 'https://…/d2l/home/6838' },
+   *                      Opcionais: categoria, duracao (ex. '2 horas'), nivel (ex. 'Introdutório').
+   *                      home vazio ('') = o curso aparece como "Em breve".
+   *       trilhas        Caminhos de aprendizagem. Cada trilha só CITA OS NOMES dos cursos acima:
+   *                        { nome: 'Trilhas de Liderança ABC', cursos: ['Curso A', 'Curso B'] },
+   *                      O mesmo curso pode estar em várias trilhas ("crie uma vez, reaproveite"):
+   *                      ele ganha a marca "Reaproveitado". Trocar o link de um curso em
+   *                      cursos atualiza todas as trilhas. Opcionais: descricao e home (link do
+   *                      caminho de aprendizagem no D2L, se existir).
    *       palavrasChave  Outros nomes para a busca.
    *
-   *     São áreas e temas, não cursos: até 8 ramificações por time (acima disso, o check avisa).
+   *     Até 8 ramificações por time, 8 trilhas por ramificação e 12 cursos por trilha
+   *     (acima disso, o check avisa).
    */
   times: [
     {
       nome: 'Institucional',
-      home: 'https://xpetest.brightspace.com/d2l/home/6787',
+      home: 'https://xpetest.brightspace.com/d2l/home/6802',
       descricao: '',
       logo: 'xp-inc-gente-e-cultura.png',
       /* Quem ainda procurar pelo nome antigo encontra o time. */
@@ -124,32 +130,56 @@ export default {
       ramificacoes: [
         {
           nome: 'Onboarding e Cultura XP',
-          /* ⚠ EXEMPLO: descrição, etiqueta e destaques abaixo só mostram o formato.
-             Troque pelos reais (ou apague) antes de divulgar. */
-          descricao: 'Primeiros passos na XP: quem somos, como trabalhamos e o que esperar das primeiras semanas.',
           home: '',
-          etiquetas: ['Novos colaboradores'],
-          destaques: [
-            { tipo: 'Curso', nome: 'Boas-vindas à XP Inc.', categoria: 'Onboarding', duracao: '1 hora', nivel: 'Introdutório', home: '' },
-            { tipo: 'Trilha', nome: 'Cultura e valores XP', categoria: 'Cultura', nivel: 'Introdutório', home: '' },
+          cursos: [
+            { nome: 'Curso 1', home: 'https://xpetest.brightspace.com/d2l/home/6816' },
+            { nome: 'Curso 2', home: 'https://xpetest.brightspace.com/d2l/home/6818' },
+            { nome: 'Curso 3', home: 'https://xpetest.brightspace.com/d2l/home/6820' },
+            { nome: 'Curso 4', home: 'https://xpetest.brightspace.com/d2l/home/6822' },
+            { nome: 'Curso 5', home: 'https://xpetest.brightspace.com/d2l/home/6824' },
+            { nome: 'Curso 6', home: 'https://xpetest.brightspace.com/d2l/home/6826' },
+          ],
+          trilhas: [
+            { nome: 'Trilhas Área X', cursos: ['Curso 1', 'Curso 2', 'Curso 3'] },
+            { nome: 'Trilhas Área Y', cursos: ['Curso 4', 'Curso 5', 'Curso 6'] },
+            { nome: 'Trilhas Área Z', cursos: ['Curso 2', 'Curso 4', 'Curso 6'] },
           ],
         },
-        { nome: 'Liderança', home: '' },
+        {
+          nome: 'Liderança',
+          home: '',
+          cursos: [
+            { nome: 'Curso A', home: 'https://xpetest.brightspace.com/d2l/home/6838' },
+            { nome: 'Curso B', home: 'https://xpetest.brightspace.com/d2l/home/6840' },
+            { nome: 'Curso C', home: 'https://xpetest.brightspace.com/d2l/home/6842' },
+            { nome: 'Curso D', home: 'https://xpetest.brightspace.com/d2l/home/6844' },
+            { nome: 'Curso E', home: 'https://xpetest.brightspace.com/d2l/home/6846' },
+            /* Link do Curso F ainda não informado: aparece como "Em breve" nas trilhas. */
+            { nome: 'Curso F', home: '' },
+          ],
+          trilhas: [
+            { nome: 'Trilhas de Liderança ABC', cursos: ['Curso A', 'Curso B', 'Curso C'] },
+            { nome: 'Trilhas de Liderança DEF', cursos: ['Curso D', 'Curso E', 'Curso F'] },
+            { nome: 'Trilhas de Liderança Combinação', cursos: ['Curso B', 'Curso C', 'Curso F'] },
+          ],
+        },
         { nome: 'Banco de Atacado', home: '' },
         { nome: 'B2B', home: '' },
         { nome: 'Tecnologia', home: '' },
-        { nome: 'Outros: Xtags, Jovem Aprendiz', home: '' },
+        /* No organograma, Xtags e Jovem Aprendiz ficam em "Outros": a palavra-chave mantém a busca por "outros". */
+        { nome: 'Xtags', home: '', palavrasChave: ['Outros'] },
+        { nome: 'Jovem Aprendiz', home: '', palavrasChave: ['Outros'] },
       ],
     },
     {
       nome: 'Academy',
-      home: 'https://xpetest.brightspace.com/d2l/home/6786',
+      home: 'https://xpetest.brightspace.com/d2l/home/6803',
       descricao: '',
       logo: 'logo-academy.png',
     },
     {
       nome: 'Atendimento',
-      home: 'https://xpetest.brightspace.com/d2l/home/6788',
+      home: 'https://xpetest.brightspace.com/d2l/home/6850',
       descricao: '',
       logo: 'xp-inc-atendimento.png',
     },

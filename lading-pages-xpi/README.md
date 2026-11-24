@@ -1,12 +1,12 @@
 # Hub de times · XP Inc. no D2L
 
-Página única que direciona cada pessoa para a **home do seu time** no D2L Brightspace. Cada time é um card, que leva para a home daquele time. Um time pode ter **ramificações** (Onboarding, Liderança…): no card, elas aparecem como etiquetas; abaixo dos cards, o time ganha uma seção em **acordeão**, em que cada ramificação abre com descrição, etiquetas, alguns **destaques** em card e o botão "Acessar". Uma **barra de busca** acha times, ramificações e destaques.
+**Hub Admin** do organograma de cursos: atalho do perfil admin direto para a **home de cada time** no D2L Brightspace (o aluno não vê o hub). Cada time é um card que leva para a home dele. Um time pode ter **ramificações** (Onboarding, Liderança…): no card, elas aparecem como etiquetas; abaixo dos cards, o time ganha uma seção em **acordeão**. Cada ramificação abre com os **caminhos de aprendizagem (trilhas)** e os **cursos** de cada trilha, com link para a home de cada curso. Uma **barra de busca** acha times, ramificações, trilhas e cursos.
 
 ```
 https://xp-educacao.github.io/xpe-landing-pages/lading-pages-xpi/
 ```
 
-> **Regra principal:** o hub mostra **times, as portas de entrada deles e alguns destaques**: é vitrine, não catálogo. Ele não lista todos os cursos nem conta cursos. Cada time cuida do catálogo na home dele. O `npm run check` recusa campos como `cursos` ou `trilhas` e textos como “120 cursos” ou “2 Cursos”, que ficam desatualizados. Ele também avisa se um time passar de 8 ramificações ou se uma ramificação passar de 4 destaques.
+> **Regra principal: crie o curso uma vez, reaproveite em várias trilhas.** Em cada ramificação, os cursos são cadastrados uma vez só (nome e link), e as trilhas apenas citam os nomes deles. Trocar o link de um curso atualiza todas as trilhas em que ele aparece, e o curso usado em mais de uma trilha ganha sozinho a marca **"Reaproveitado"** (ícone e texto em verde-água). Contagens ("3 cursos") são calculadas pelo hub; escritas à mão ("2 Cursos"), o `npm run check` recusa, porque ficariam desatualizadas. O check também avisa acima de 8 ramificações por time, 8 trilhas por ramificação e 12 cursos por trilha.
 
 ## O dia a dia: só um arquivo
 
@@ -53,16 +53,20 @@ Para **criar**, copie um bloco; para **excluir**, apague o bloco; para **reorden
 ```js
 ramificacoes: [
   {
-    nome: 'Onboarding e Cultura XP',
-    descricao: 'Primeiros passos na XP: quem somos e como trabalhamos.',
-    home: 'https://suaempresa.brightspace.com/d2l/home/7001',   // botão "Acessar"
-    etiquetas: ['Novos colaboradores'],
-    destaques: [
-      { tipo: 'Curso', nome: 'Boas-vindas à XP Inc.', categoria: 'Onboarding', duracao: '1 hora', nivel: 'Introdutório', home: 'https://…/d2l/home/7101' },
-      { tipo: 'Trilha', nome: 'Cultura e valores XP', home: '' },   // vazio = "Em breve"
+    nome: 'Liderança',
+    // 1) Cada curso UMA vez, com o link da home dele:
+    cursos: [
+      { nome: 'Curso A', home: 'https://xpetest.brightspace.com/d2l/home/6838' },
+      { nome: 'Curso B', home: 'https://xpetest.brightspace.com/d2l/home/6840' },
+      { nome: 'Curso F', home: '' },   // sem link ainda = "Em breve"
+    ],
+    // 2) Cada trilha (caminho de aprendizagem) só cita os NOMES dos cursos:
+    trilhas: [
+      { nome: 'Trilhas de Liderança ABC', cursos: ['Curso A', 'Curso B'] },
+      { nome: 'Trilhas de Liderança Combinação', cursos: ['Curso B', 'Curso F'] },   // Curso B reaproveitado
     ],
   },
-  { nome: 'Liderança' },   // só o nome: aparece na lista, e ao abrir mostra "Em breve"
+  { nome: 'Banco de Atacado' },   // só o nome: aparece na lista, e ao abrir mostra "Em breve"
 ],
 ```
 
@@ -70,13 +74,16 @@ ramificacoes: [
 |---|---|
 | `nome` | Título da linha do acordeão e da etiqueta no card. Até 60 caracteres. |
 | `descricao` | Texto que aparece ao abrir. Até 300 caracteres. |
-| `home` | Link do botão "Acessar …". Vazio = sem botão. |
+| `home` | Link do botão "Acessar …" da ramificação. Vazio = sem botão. |
 | `etiquetas` | Pílulas curtas, até 4 (ex.: "Obrigatório"). **Sem contagens** como "2 Cursos". |
-| `destaques` | Alguns exemplos do que há dentro, em cards, até 4. Campos: `tipo` (Curso, Trilha, Vídeo…), `nome` (obrigatório), `categoria`, `duracao`, `nivel` e `home` (vazio = "Em breve"). |
+| `cursos` | Lista de cursos, **cada um uma vez só**: `nome` (obrigatório) e `home` (vazio = "Em breve"). Opcionais: `categoria`, `duracao`, `nivel`, `palavrasChave`. |
+| `trilhas` | Caminhos de aprendizagem: `nome` (obrigatório) e `cursos` (lista com os **nomes** dos cursos acima, na ordem em que aparecem). Opcionais: `descricao` e `home` (link do caminho de aprendizagem no D2L, se existir). |
 | `palavrasChave` | Outros nomes para a busca. |
 
+- **Como a trilha acha o curso:** pelo nome, sem diferenciar maiúsculas e acentos ("curso b" acha "Curso B"). Se a trilha citar um curso que não está na lista `cursos`, o `check` dá erro e mostra os nomes disponíveis.
+- **Reaproveitar:** para usar o mesmo curso em outra trilha, só escreva o nome dele na trilha. Não cadastre o curso de novo (o `check` recusa curso repetido).
+- **Curso fora de trilhas:** se estiver em `cursos` e em nenhuma trilha, aparece num grupo "Cursos fora de trilhas".
 - O `home` aceita o endereço completo ou só o número; o número só funciona com o `d2l.endereco` preenchido.
-- **Ramificações são áreas e temas; destaques são vitrine.** Até 8 ramificações por time e 4 destaques por ramificação; acima disso, o `check` avisa. O catálogo completo fica na home de cada ramificação.
 - No card, o cabeçalho (logo e nome) continua levando à home do time.
 
 ### Remover ou renomear um time
@@ -93,7 +100,7 @@ Em `times.config.mjs`, bloco `d2l`:
   - `'_blank'`: numa nova aba.
   - `'_self'`: dentro do próprio quadro. Evite no iframe, porque aparece um D2L dentro do D2L.
 
-> Os 3 times (Institucional, Academy e Atendimento) já têm home. Institucional tem 6 ramificações, ainda sem link. Na primeira (Onboarding e Cultura XP), a descrição, a etiqueta e os 2 destaques são **exemplos de formato**: troque pelos reais ou apague antes de divulgar.
+> Hoje: Institucional (home 6802), Academy (6803) e Atendimento (6850). Em Institucional, **Onboarding e Cultura XP** tem os cursos 1 a 6 e as trilhas Área X, Y e Z, e **Liderança** tem os cursos A a F e as trilhas ABC, DEF e Combinação. O **Curso F** ainda está sem link. Banco de Atacado, B2B, Tecnologia, Xtags e Jovem Aprendiz ainda estão vazias. No organograma, Xtags e Jovem Aprendiz ficam em "Outros"; aqui são duas ramificações separadas, e a busca por "outros" acha as duas.
 
 ## Conferir e ver antes de publicar
 
@@ -203,7 +210,7 @@ lading-pages-xpi/
 ├── imagens/                 ← logos da XP Inc. e dos times (veja LEIA-ME.md)
 ├── src/
 │   ├── estilos.css          ← design tokens + componentes (vai embutido no HTML)
-│   ├── hub.js               ← busca (times, ramificações, destaques) e abrir o acordeão pelas etiquetas
+│   ├── hub.js               ← busca (times, ramificações, trilhas, cursos) e abrir o acordeão pelos links
 │   └── vlibras.js           ← inicia o VLibras (só publicado com acessibilidade.vlibras: true)
 ├── tools/
 │   ├── build.mjs            ← npm run build: gera dist/
@@ -218,7 +225,7 @@ lading-pages-xpi/
 - **Zero dependências:** só Node (veja `.nvmrc`). Nada para atualizar e nenhum `npm audit fix`.
 - **Segura no iframe:** a página não carrega nada de fora (sem CDN, fontes externas ou rastreadores), com uma única exceção opcional, o VLibras (veja acima). Todo texto da config é escapado e uma Content-Security-Policy bloqueia scripts e estilos que não sejam os do próprio hub. O script não acessa a página do D2L.
 - **Funciona sem JavaScript:** a lista é HTML pronto. O script só acrescenta a busca.
-- **Busca:** procura times (nome, sigla, descrição e palavras-chave), ramificações (nome, etiquetas e palavras-chave) e destaques (nome, tipo e categoria). Compara o começo das palavras, sem diferenciar acentos: "lider" acha Liderança. Os resultados aparecem logo abaixo da caixa: time e destaque levam ao link; ramificação abre o acordeão dela. Atalhos: `/` foca a busca, as setas percorrem os resultados, `Esc` limpa e `Enter` abre o resultado quando sobra um só.
+- **Busca:** procura times (nome, sigla, descrição e palavras-chave), ramificações (nome, etiquetas e palavras-chave), trilhas e cursos (cada curso aparece uma vez, mesmo estando em várias trilhas). Compara o começo das palavras, sem diferenciar acentos: "lider" acha Liderança. Os resultados aparecem logo abaixo da caixa: time e curso levam ao link; ramificação e trilha abrem o acordeão e rolam até ela. Atalhos: `/` foca a busca, as setas percorrem os resultados, `Esc` limpa e `Enter` abre o resultado quando sobra um só.
 - **Acordeão:** feito com o elemento nativo do navegador (`<details>`), então abre e fecha mesmo sem JavaScript e funciona com teclado (Enter ou Espaço na linha).
 - **Acessível:** navegação por teclado com foco visível, link para pular para a lista, anúncio do número de resultados para leitor de tela, contraste AA, respeito a “reduzir movimento” e, se ligado, tradução para Libras com o VLibras.
 - **Não indexada:** `noindex` (é uma página de uso interno).

@@ -2,9 +2,10 @@
  * Comportamentos do hub (melhoria progressiva: sem JavaScript, a página funciona e o acordeão
  * abre e fecha normalmente; só a busca fica escondida).
  *
- * 1. Ramificações: um link para #ramo-… (etiqueta do card ou resultado da busca) abre o
- *    acordeão daquela ramificação e rola até ele.
- * 2. Busca: o índice é montado a partir do próprio HTML (times, ramificações e destaques).
+ * 1. Ramificações e trilhas: um link para #ramo-… ou #trilha-… (etiqueta do card ou resultado
+ *    da busca) abre o acordeão certo e rola até a ramificação ou a trilha.
+ * 2. Busca: o índice é montado a partir do próprio HTML (times, ramificações, trilhas e cursos;
+ *    cada curso entra uma vez, mesmo que apareça em várias trilhas).
  *    Compara o COMEÇO de cada palavra, sem acentos: "lider" acha Liderança; "ti" acha a
  *    sigla TI, mas não "investimentos". Os resultados aparecem logo abaixo da caixa.
  *    Teclado: "/" foca a busca · setas percorrem os resultados · Esc limpa · Enter abre o
@@ -16,13 +17,15 @@
 (() => {
   'use strict';
 
-  /* ── 1. Abrir a ramificação pelo endereço (#ramo-…) ─────────────────────── */
+  /* ── 1. Abrir a ramificação (ou a trilha dentro dela) pelo endereço ─────── */
   function openBranch(id) {
     const target = id ? document.getElementById(id) : null;
-    if (!(target instanceof HTMLDetailsElement)) return false;
-    target.open = true;
+    const details = target instanceof HTMLDetailsElement ? target : target?.closest('details');
+    if (!target || !details) return false;
+    details.open = true;
     target.scrollIntoView({ block: 'start' });
-    target.querySelector('summary')?.focus({ preventScroll: true });
+    const focusable = target === details ? details.querySelector('summary') : target;
+    focusable?.focus({ preventScroll: true });
     return true;
   }
 
@@ -36,7 +39,7 @@
 
   /* Clique numa etiqueta ou resultado: abre mesmo quando o endereço já era esse (sem hashchange). */
   document.addEventListener('click', (event) => {
-    const link = event.target instanceof Element ? event.target.closest('a[href^="#ramo-"]') : null;
+    const link = event.target instanceof Element ? event.target.closest('a[href^="#ramo-"], a[href^="#trilha-"]') : null;
     if (link) openBranch(idFromHash(link.getAttribute('href')));
   });
   window.addEventListener('hashchange', () => openBranch(idFromHash(location.hash)));
@@ -64,7 +67,7 @@
 
   const linkInfo = (anchor) => (anchor ? { href: anchor.href, target: anchor.target, rel: anchor.rel } : null);
 
-  /* Índice, na ordem da página: times, depois ramificações e destaques de cada seção. */
+  /* Índice, na ordem da página: times, ramificações, trilhas e cursos. */
   const entries = [];
   for (const team of document.querySelectorAll('#lista-times > li[data-busca]')) {
     entries.push({
@@ -82,15 +85,27 @@
       words: ` ${branch.dataset.busca || ''}`,
     });
   }
-  for (const highlight of document.querySelectorAll('[data-destaque]')) {
+  for (const trail of document.querySelectorAll('[data-trilha]')) {
     entries.push({
-      name: highlight.dataset.nome || '',
-      context: highlight.dataset.contexto || '',
-      link: linkInfo(highlight.querySelector('a.destaque')),
-      words: ` ${highlight.dataset.busca || ''}`,
+      name: trail.dataset.nome || '',
+      context: trail.dataset.contexto || '',
+      link: { href: `#${trail.id}`, target: '', rel: '' },
+      words: ` ${trail.dataset.busca || ''}`,
     });
   }
-  const emBreve = document.querySelector('.time__selo, .destaque__selo')?.textContent || 'Em breve';
+  /* O mesmo curso aparece em cada trilha em que está: no índice, entra uma vez só. */
+  const seenCourses = new Set();
+  for (const course of document.querySelectorAll('[data-curso]')) {
+    if (seenCourses.has(course.dataset.id)) continue;
+    seenCourses.add(course.dataset.id);
+    entries.push({
+      name: course.dataset.nome || '',
+      context: course.dataset.contexto || '',
+      link: linkInfo(course.querySelector('a.curso')),
+      words: ` ${course.dataset.busca || ''}`,
+    });
+  }
+  const emBreve = document.querySelector('.time__selo, .curso__selo')?.textContent || 'Em breve';
 
   function arrowIcon() {
     const ns = 'http://www.w3.org/2000/svg';
