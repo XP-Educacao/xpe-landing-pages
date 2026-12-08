@@ -12,7 +12,8 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
 
@@ -124,9 +125,15 @@ function fakeDocument(elements) {
     },
   });
   const byId = Object.fromEntries(Object.entries(elements).map(([id, attrs]) => [id, make('DIV', attrs)]));
+  const listeners = [];
   return {
     byId,
-    document: { getElementById: (id) => byId[id] ?? null, createElement: (tag) => make(tag.toUpperCase()) },
+    listeners,
+    document: {
+      getElementById: (id) => byId[id] ?? null,
+      createElement: (tag) => make(tag.toUpperCase()),
+      addEventListener: (type, fn) => listeners.push({ type, fn }),
+    },
   };
 }
 
@@ -336,6 +343,37 @@ test('(c) URLs chegam ao HTML sem alteração (escape de atributo ida e volta)',
   assert.equal(unescapeAttr(html.match(/data-support-url="([^"]*)"/)[1]), supportUrl);
 });
 
+test('formulário oculto (form.show: false): some só a área do formulário', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'exame-especial-teste-'));
+  try {
+    const file = join(dir, 'page.config.mjs');
+    writeFileSync(
+      file,
+      "export default { bootcamp: { name: '[INSERIR NOME DO BOOTCAMP]' }, form: { show: false }, support: { url: '' }, overrides: { poloSection: { note: '' } } };\n",
+    );
+    const page = await resolvePage({ configFile: file }, fixtureGlobal);
+    assert.ok(page.config, `a página com form.show: false não carregou: ${JSON.stringify(page.issues)}`);
+    assert.deepEqual(page.issues.filter((i) => i.level === 'erro'), [], 'form.show: false sem link não pode dar erro');
+    assert.ok(!page.issues.some((i) => i.path === 'form.embedUrl'), 'com o formulário oculto, o link vazio não é pendência');
+    assert.ok(page.issues.some((i) => i.level === 'aviso' && i.path === 'form.show'), 'deveria avisar dos textos que ainda falam do formulário');
+
+    const html = renderPage(page.config, assets);
+    for (const gone of ['id="formulario"', 'id="googleFormContainer"', 'embed-frame', '<p class="hint" style="margin-top:12px">']) {
+      assert.ok(!html.includes(gone), `"${gone}" deveria ter sumido`);
+    }
+    const expected = between(generated, '<body>', '</body>')
+      .replace(/<div class="embed-frame" id="formulario">[\s\S]*?<\/code>\s*<\/div>\s*<\/div>\s*<\/div>/, '')
+      .replace(/<p class="hint" style="margin-top:12px">[\s\S]*?<\/p>/, '');
+    assert.equal(squash(between(html, '<body>', '</body>')), squash(expected), 'o resto da página deveria ficar igual');
+
+    const dom = fakeDocument({ suporteLink: { ...supportAttrs, 'data-support-url': 'https://suporte.exemplo.com.br/' } });
+    vm.runInNewContext(assets.js.content, { document: dom.document });
+    assert.equal(dom.byId.suporteLink.href, 'https://suporte.exemplo.com.br/', 'sem o formulário, o botão de suporte continua funcionando');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('datas: derivadas em UTC, pt-BR, sem erro de fuso', () => {
   assert.deepEqual(deriveDate('2026-12-16'), {
     iso: '2026-12-16',
@@ -368,12 +406,66 @@ test('mesclagem: blocos se combinam, listas são substituídas', () => {
   assert.deepEqual(base, { a: { x: 1, y: 2 }, list: [1, 2, 3] }, 'a base não pode ser alterada');
 });
 
-test('textos: só **negrito**; HTML é escapado; {valores} desconhecidos são detectados', () => {
+test('textos: **negrito**; HTML é escapado; {valores} desconhecidos são detectados', () => {
   assert.equal(renderText('a **b** <script>x</script> & c', {}), 'a <strong>b</strong> &lt;script&gt;x&lt;/script&gt; &amp; c');
   assert.ok(markupProblem('<strong>x</strong>', { allowBold: true }));
   assert.ok(markupProblem('**sem fim', { allowBold: true }));
   assert.ok(markupProblem('**x**', { allowBold: false }));
   assert.deepEqual(unknownTokens('em {dateShort} e {dataCurta}'), ['dataCurta']);
+});
+
+test('links: [texto](https://…) em qualquer texto com negrito, validados no check', () => {
+  const a = (href, label) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  assert.equal(
+    renderText('**[Agende](https://ex.com/p?a=1&b=2)** e veja [o FAQ](https://ex.com/faq) até {dateShort}.', { dateShort: '16/12/2026' }),
+    `<strong>${a('https://ex.com/p?a=1&amp;b=2', 'Agende')}</strong> e veja ${a('https://ex.com/faq', 'o FAQ')} até 16/12/2026.`,
+  );
+  assert.equal(renderText('[x](http://ex.com) [y](https://ex.com/"z)', {}), '[x](http://ex.com) [y](https://ex.com/"z)', 'fora da regra, fica texto');
+  const ok = { allowBold: true, allowLinks: true };
+  assert.equal(markupProblem('**[Agende](https://ex.com/p?a=1&b=2)** e [veja](https://ex.com)', ok), null);
+  for (const bad of [
+    '[x](http://ex.com)',
+    '[x]()',
+    '[x](https://)',
+    '[x](ex.com)',
+    '[x](javascript:alert(1))',
+    '[x](https://ex.com/a b)',
+    '[x] (https://ex.com)',
+    '[x](https://ex.com/"a)',
+  ]) {
+    assert.ok(markupProblem(bad, ok), `deveria recusar ${bad}`);
+  }
+  assert.ok(markupProblem('[x](https://ex.com)', { allowBold: true, allowLinks: false }), 'campo noLinks recusa link');
+  assert.ok(markupProblem('[x](https://ex.com)', { allowBold: false }), 'texto simples recusa link');
+  assert.equal(markupProblem('veja [1] e (2)', ok), null, 'colchetes e parênteses soltos continuam valendo');
+});
+
+test('links internos: [texto](#id) leva a um ponto da página e abre o painel de polos', () => {
+  assert.equal(renderText('Abra **[os polos](#polosDisponiveis)**.', {}), 'Abra <strong><a href="#polosDisponiveis">os polos</a></strong>.');
+  const ok = { allowBold: true, allowLinks: true };
+  assert.equal(markupProblem('[polos](#polosDisponiveis) e [FAQ](#faq)', ok), null);
+  for (const bad of ['[x](#)', '[x](#polos disponiveis)', '[x](#seção)', '[x](hero.mjs)', '[x](polo)']) {
+    assert.ok(markupProblem(bad, ok), `deveria recusar ${bad}`);
+  }
+
+  const faq = structuredClone(fixturePage.config.faq);
+  faq.items[0].answer = 'Veja **[os polos](#polosDisponiveis)**.';
+  const html = renderPage(deepMerge(fixturePage.config, { faq }), assets);
+  assert.ok(html.includes('<strong><a href="#polosDisponiveis">os polos</a></strong>'), 'link interno sem target/rel, na mesma aba');
+  assert.ok(html.includes('id="polosDisponiveis"'), 'o destino existe na página');
+
+  const dom = fakeDocument({ suporteLink: supportAttrs, polosDisponiveis: {}, faq: {} });
+  dom.byId.polosDisponiveis.tagName = 'DETAILS';
+  vm.runInNewContext(assets.js.content, { document: dom.document });
+  const click = (href) => {
+    const link = { getAttribute: () => href };
+    for (const l of dom.listeners.filter((x) => x.type === 'click')) l.fn({ target: { closest: () => link } });
+  };
+  click('#faq');
+  assert.notEqual(dom.byId.faq.open, true, 'destino que não é painel fica como está');
+  assert.notEqual(dom.byId.polosDisponiveis.open, true);
+  click('#polosDisponiveis');
+  assert.equal(dom.byId.polosDisponiveis.open, true, 'o painel de polos deveria abrir');
 });
 
 test('slugs: só minúsculas, números e hífens; nomes internos recusados', () => {
