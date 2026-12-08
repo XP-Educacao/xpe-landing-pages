@@ -11,7 +11,7 @@ if (!site.ok) {
   process.exit(1);
 }
 
-const LABEL = { ok: 'ok', pendente: 'PENDENTE', conferir: 'CONFERIR' };
+const LABEL = { ok: 'ok', pendente: 'PENDENTE', conferir: 'CONFERIR', oculto: 'oculto' };
 const rows = [
   ['slug', 'bootcamp', 'formulário ok?', 'suporte ok?', 'URL final'],
   ...site.pages.map((page) => [
@@ -29,4 +29,6 @@ const line = (row) => row.map((value, col) => value.padEnd(widths[col])).join(' 
 console.log(line(rows[0]));
 console.log(widths.map((w) => '-'.repeat(w)).join('-|-'));
 for (const row of rows.slice(1)) console.log(line(row));
-console.log(`\n${site.pages.length} página(s). CONFERIR = link do formulário sem "embedded=true". Detalhes: npm run check`);
+console.log(
+  `\n${site.pages.length} página(s). CONFERIR = link do formulário sem "embedded=true"; oculto = form.show: false. Detalhes: npm run check`,
+);

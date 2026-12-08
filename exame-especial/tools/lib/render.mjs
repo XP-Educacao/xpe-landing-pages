@@ -138,7 +138,8 @@ export function renderRedirect(targetSlug) {
 /** Situação dos links de uma página, para o README e o `npm run list`. */
 export function pageStatus(config) {
   const url = config.form.embedUrl;
-  const form = url === '' ? 'pendente' : /[?&]embedded=true(?:&|#|$)/i.test(url) ? 'ok' : 'conferir';
+  const form =
+    config.form.show === false ? 'oculto' : url === '' ? 'pendente' : /[?&]embedded=true(?:&|#|$)/i.test(url) ? 'ok' : 'conferir';
   const support = config.support.url === '' ? 'pendente' : 'ok';
   return { form, support };
 }

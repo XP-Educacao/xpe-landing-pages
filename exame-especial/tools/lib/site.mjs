@@ -33,7 +33,7 @@ export function publicUrl(baseUrl, slug) {
   return `${baseUrl}${PROJECT_NAME}/${slug}/`;
 }
 
-const STATUS_LABEL = { ok: '✔ ok', pendente: '⚠ pendente', conferir: '⚠ conferir' };
+const STATUS_LABEL = { ok: '✔ ok', pendente: '⚠ pendente', conferir: '⚠ conferir', oculto: '— oculto' };
 
 function renderReadmeTable(pages, redirects, baseUrl) {
   const cell = (value) => String(value).replaceAll('|', '\\|');

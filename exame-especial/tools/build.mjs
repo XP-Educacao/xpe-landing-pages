@@ -9,7 +9,7 @@ import { countIssues, printIssues, uniqueIssues } from './lib/report.mjs';
 import { displayPath } from './lib/project.mjs';
 import { generateSite, writeSite } from './lib/site.mjs';
 
-const STATUS = { ok: '✔ ok', pendente: '⚠ pendente', conferir: '⚠ conferir' };
+const STATUS = { ok: '✔ ok', pendente: '⚠ pendente', conferir: '⚠ conferir', oculto: '— oculto' };
 
 const site = await generateSite();
 const issues = uniqueIssues(site.issues);

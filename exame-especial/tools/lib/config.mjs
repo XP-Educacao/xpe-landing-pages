@@ -96,6 +96,12 @@ function effectiveShortcuts(raw) {
   return out;
 }
 
+/** A página esconde a área do formulário? (form.show: false na página, em overrides ou na global) */
+function formHidden(raw, globalConfig) {
+  const show = raw?.form?.show ?? raw?.overrides?.form?.show ?? globalConfig?.form?.show;
+  return show === false;
+}
+
 /** Confere o formato do page.config.mjs antes de mesclar. */
 function checkPageShape(raw, globalConfig) {
   const issues = [];
@@ -119,7 +125,7 @@ function checkPageShape(raw, globalConfig) {
   if (!isPlainObject(raw.bootcamp) || raw.bootcamp.name === undefined) {
     add('bootcamp.name', 'é obrigatório em toda página.', "Escreva: bootcamp: { name: 'Nome do Bootcamp' },");
   }
-  if (!isPlainObject(raw.form) || raw.form.embedUrl === undefined) {
+  if (!formHidden(raw, globalConfig) && (!isPlainObject(raw.form) || raw.form.embedUrl === undefined)) {
     add('form.embedUrl', 'é obrigatório em toda página (pode ficar vazio enquanto o formulário não existe).', "Escreva: form: { embedUrl: '' },");
   }
   if (raw.polos !== undefined) {
@@ -167,6 +173,8 @@ export async function resolvePage(page, globalConfig) {
   const shortcuts = effectiveShortcuts(raw);
   const config = deepMerge(deepMerge(globalConfig, raw.overrides ?? {}), shortcuts);
   if (raw.polos) config.polos = raw.polos.map((id) => config.polos.find((polo) => polo.id === id));
+  // Com o formulário oculto, a página pode omitir o link.
+  if (config.form?.show === false && config.form.embedUrl === undefined) config.form.embedUrl = '';
 
   const pagePaths = [
     ...leafPaths(raw.overrides ?? {}),

@@ -17,6 +17,10 @@ export default {
        Ele começa com https://docs.google.com/forms/ e termina com /viewform?embedded=true.
        Vazio ('') = a página mostra o espaço reservado no lugar do formulário. */
     embedUrl: '',
+    /* OPCIONAL. Esconde a área do formulário só nesta página (o link pode ficar vazio).
+       Para voltar a mostrar, apague a linha. Exemplo:
+    show: false,
+    */
   },
 
   support: {
