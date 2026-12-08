@@ -31,6 +31,16 @@ npm run build
 npm run list                     # "formulário ok?" deve mostrar ok
 ```
 
+### Esconder o formulário de uma página
+
+```powershell
+notepad pg-1\page.config.mjs     # dentro de form: { … }, acrescente a linha  show: false,
+npm run build
+npm run list                     # "formulário ok?" deve mostrar oculto
+```
+
+Some o bloco "Informe seu polo de realização" com o formulário; o painel de polos continua. O `npm run check` avisa quais textos ainda falam do formulário. Para trocá-los só nesta página, use `overrides` (ex.: `overrides: { poloSection: { note: '' } },` tira a nota de baixo). Para mostrar de novo, apague a linha `show: false,`.
+
 ### Trocar o slug/URL de uma página
 
 ```powershell
@@ -80,7 +90,7 @@ A escala completa está em **Convenções → Tipografia**.
 
 ```powershell
 npm run check:strict     # precisa terminar com "✔ Tudo certo."
-npm test                 # precisa terminar com "15 de 15 testes passaram."
+npm test                 # precisa terminar com "18 de 18 testes passaram."
 git add -A .
 git commit -m "chore(exame-especial): atualizar links das páginas"
 git push
@@ -103,10 +113,10 @@ Tabela atualizada pelo `npm run build`:
 <!-- PAGINAS:INICIO (gerado por npm run build — não edite entre estas linhas) -->
 | Pasta (slug) | Bootcamp | Formulário | Suporte | URL publicada |
 |---|---|---|---|---|
-| `mer-btc2` | Mercado Financeiro e de Capitais - BTC 2 | ✔ ok | ⚠ pendente | https://xp-educacao.github.io/xpe-landing-pages/exame-especial/mer-btc2/ |
-| `neg-btc1` | Negócio, Carreira e Competências do Profissional de Investimentos - BTC 1 | ✔ ok | ⚠ pendente | https://xp-educacao.github.io/xpe-landing-pages/exame-especial/neg-btc1/ |
-| `pa1-btc4` | Projeto Aplicado I - BTC 4 | ✔ ok | ⚠ pendente | https://xp-educacao.github.io/xpe-landing-pages/exame-especial/pa1-btc4/ |
-| `pin-btc3` | Produtos de Investimentos - BTC 3 | ✔ ok | ⚠ pendente | https://xp-educacao.github.io/xpe-landing-pages/exame-especial/pin-btc3/ |
+| `mer-btc2` | Mercado Financeiro e de Capitais - BTC 2 | — oculto | ✔ ok | https://xp-educacao.github.io/xpe-landing-pages/exame-especial/mer-btc2/ |
+| `neg-btc1` | Negócio, Carreira e Competências do Profissional de Investimentos - BTC 1 | — oculto | ✔ ok | https://xp-educacao.github.io/xpe-landing-pages/exame-especial/neg-btc1/ |
+| `pa1-btc4` | Projeto Aplicado I - BTC 4 | — oculto | ✔ ok | https://xp-educacao.github.io/xpe-landing-pages/exame-especial/pa1-btc4/ |
+| `pin-btc3` | Produtos de Investimentos - BTC 3 | — oculto | ✔ ok | https://xp-educacao.github.io/xpe-landing-pages/exame-especial/pin-btc3/ |
 <!-- PAGINAS:FIM -->
 
 ## Como funciona
@@ -163,7 +173,17 @@ exame-especial/
 
 **Mesclagem.** Config final da página = global ← `overrides` ← `bootcamp`/`form`/`support` da página. Blocos `{ }` se combinam campo a campo; listas `[ ]` são substituídas inteiras (ex.: `overrides: { faq: { items: [ … ] } }` troca o FAQ todo). `support.url: ''` na página = usa o link da config global.
 
-**Textos.** Só **negrito**, escrito `**assim**`. HTML não é aceito (o check acusa). Valores calculados entre chaves:
+**Textos.** Só **negrito**, escrito `**assim**`, e links, escritos `[texto do link](destino)` (em negrito: `**[texto](destino)**`). Vale em qualquer texto, menos nos que já são clicáveis: botões, perguntas do FAQ e título do painel de polos. HTML não é aceito. O check acusa link mal escrito, destino que não existe ou link em campo que não aceita.
+
+| Destino | Leva para |
+|---|---|
+| `https://…` | outro site, em nova aba (só `https://`) |
+| `#polo` | seção "Escolha onde fará sua prova" (o mesmo destino do botão do topo) |
+| `#polosDisponiveis` | painel "Consultar os polos disponíveis e endereços", que abre sozinho |
+| `#faq` | perguntas frequentes |
+| `#formulario` | área do formulário (só quando ela aparece; com `form.show: false` o check acusa) |
+
+Valores calculados entre chaves:
 
 | Valor | Exemplo | Vem de |
 |---|---|---|
