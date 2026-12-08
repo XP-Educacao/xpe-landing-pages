@@ -1,4 +1,5 @@
-/* Comportamento da página no navegador (formulário e suporte), igual ao HTML original.
+/* Comportamento da página no navegador: formulário e suporte (iguais ao HTML original) e
+   links internos que abrem painéis (acréscimo; ver o fim do arquivo).
    Os valores de cada página chegam pelos atributos data-* que o build escreve no HTML.
    Os dois marcadores __…_PATTERN__ abaixo são trocados pelo build pelas expressões de
    src/scripts/rules.mjs. Nada de acessar a janela de cima (top/parent): a página roda em
@@ -34,4 +35,12 @@
       container.replaceChildren(iframe);
     }
   }
+
+  // Link para um ponto da página ([texto](#id) nos textos): se o destino é um painel
+  // <details> (ex.: #polosDisponiveis), abre o painel; a rolagem até ele é a do próprio link.
+  document.addEventListener('click', (event) => {
+    const link = event.target && event.target.closest ? event.target.closest('a[href^="#"]') : null;
+    const target = link ? document.getElementById(link.getAttribute('href').slice(1)) : null;
+    if (target && target.tagName === 'DETAILS') target.open = true;
+  });
 })();

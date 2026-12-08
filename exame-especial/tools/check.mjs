@@ -21,14 +21,24 @@ const add = (level, file, message, fix) => issues.push({ level, file, path: '', 
 
 /** Âncoras e ids que precisam existir (o D2L pode apontar para elas). */
 const REQUIRED_IDS = ['polo', 'formulario', 'googleFormContainer', 'suporteLink', 'faq'];
+/** Ids que somem de propósito quando a página esconde o formulário (form.show: false). */
+const FORM_IDS = ['formulario', 'googleFormContainer'];
 
-function scanHtml(html, file) {
+function scanHtml(html, file, config) {
   const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
-  for (const id of REQUIRED_IDS) {
+  const required = config?.form?.show === false ? REQUIRED_IDS.filter((id) => !FORM_IDS.includes(id)) : REQUIRED_IDS;
+  for (const id of required) {
     if (!ids.has(id)) add('erro', file, `Falta o elemento com id="${id}".`, 'Ele vem do template em src/template/; não remova o id.');
   }
   for (const [, anchor] of html.matchAll(/href="#([^"]+)"/g)) {
-    if (!ids.has(anchor)) add('erro', file, `O link #${anchor} não leva a lugar nenhum (falta id="${anchor}").`, 'Confira o href no template.');
+    if (!ids.has(anchor)) {
+      add(
+        'erro',
+        file,
+        `O link #${anchor} não leva a lugar nenhum: a página não tem id="${anchor}".`,
+        `Se ele está num texto da config ([texto](#…)), use um destes: ${[...ids].map((id) => `#${id}`).join(', ')}. Se está no template, confira o href.`,
+      );
+    }
   }
   for (const [match] of html.matchAll(/\s(?:href|src|action)="\/[^"]*"/g)) {
     add('erro', file, `Caminho absoluto ${match.trim()} quebra no GitHub Pages (o site fica em /xpe-landing-pages/).`, 'Use caminho relativo, ex.: ../assets/arquivo.css');
@@ -88,7 +98,7 @@ function scanAssets(assets) {
 }
 
 if (site.ok) {
-  for (const page of site.pages) scanHtml(page.html, page.htmlFile);
+  for (const page of site.pages) scanHtml(page.html, page.htmlFile, page.config);
   for (const r of site.redirects) {
     const html = readFileSync(r.htmlFile, 'utf8');
     if (/\s(?:href|src)="\//.test(html) || /url=\//.test(html)) add('erro', r.htmlFile, 'O redirecionamento usa caminho absoluto.', 'Recrie com npm run rename -- … --redirect.');

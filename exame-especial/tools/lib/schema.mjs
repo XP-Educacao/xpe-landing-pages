@@ -12,7 +12,7 @@ import { closest, hasTokens, markupProblem, TOKEN_NAMES, unknownTokens } from '.
 const field =
   (kind) =>
   (options = {}) => ({ kind, ...options });
-const text = field('text'); // aceita **negrito** e {valores}
+const text = field('text'); // aceita **negrito**, [links](https://…) e {valores}
 const plain = field('plain'); // texto simples (atributos, título da aba, nomes)
 const int = field('int');
 const isoDate = field('date');
@@ -22,11 +22,16 @@ const baseUrl = field('baseUrl');
 const slugId = field('id');
 const uf = field('uf');
 const icon = field('icon');
+const bool = field('bool'); // true ou false, sem aspas
 const obj = (fields, options = {}) => ({ kind: 'object', fields, ...options });
 const list = (item, options = {}) => ({ kind: 'list', item, ...options });
 const titled = (extra = {}) => obj({ title: text(), text: text(), ...extra });
 
-/** scope: 'page' = só pode ser definido em page.config.mjs (obrigatório lá). */
+/**
+ * scope: 'page' = só pode ser definido em page.config.mjs (obrigatório lá).
+ * optional: true = pode faltar (vale o padrão descrito no campo).
+ * noLinks: true = texto que já fica dentro de botão ou item clicável; não aceita [link](…).
+ */
 export const SCHEMA = obj({
   site: obj({ publicBaseUrl: baseUrl() }),
   page: obj({ title: plain() }),
@@ -44,6 +49,7 @@ export const SCHEMA = obj({
     hint: text({ allowEmpty: true }),
   }),
   form: obj({
+    show: bool({ optional: true }), // false = esconde a área do formulário; sem o campo = mostra
     embedUrl: formUrl({ scope: 'page' }),
     iframeTitle: plain(),
     placeholderTitle: text(),
@@ -59,7 +65,7 @@ export const SCHEMA = obj({
     eyebrow: text(),
     title: text(),
     text: text(),
-    button: text(),
+    button: text({ noLinks: true }),
     illustrationLabel: plain(),
   }),
   dateSection: obj({
@@ -74,25 +80,25 @@ export const SCHEMA = obj({
     notice: text(),
     supportTitle: text(),
     supportText: text(),
-    supportButton: text(),
+    supportButton: text({ noLinks: true }),
   }),
   steps: obj({ title: text(), items: list(obj({ title: text(), text: text() }), { min: 1 }) }),
   poloSection: obj({
     tag: text(),
     title: text(),
     text: text(),
-    panelTitle: text(),
+    panelTitle: text({ noLinks: true }),
     panelIntro: text(),
     formTitle: text(),
     formText: text(),
-    note: text(),
+    note: text({ allowEmpty: true }),
   }),
   rules: titled({ cards: list(obj({ title: text(), text: text() }), { min: 1 }) }),
   tips: titled({
     items: list(obj({ icon: icon(), title: text(), text: text() }), { min: 1 }),
     footnote: text({ allowEmpty: true }),
   }),
-  faq: obj({ title: text(), items: list(obj({ question: text(), answer: text() }), { min: 1 }) }),
+  faq: obj({ title: text(), items: list(obj({ question: text({ noLinks: true }), answer: text() }), { min: 1 }) }),
   footer: obj({ text: text() }),
 });
 
@@ -188,6 +194,27 @@ export function checkSupportUrl(value) {
   return [];
 }
 
+/** Textos que não aparecem quando a área do formulário está oculta (form.show: false). */
+const HIDDEN_WITH_FORM = new Set(['poloSection.formTitle', 'poloSection.formText']);
+
+/** Caminhos dos textos visíveis que citam "formulário" (usado quando o formulário está oculto). */
+export function formMentions(config) {
+  const found = [];
+  const visit = (value, spec, path) => {
+    if (spec.kind === 'object' && isPlainObject(value)) {
+      for (const [key, child] of Object.entries(spec.fields)) visit(value[key], child, joinPath(path, key));
+    } else if (spec.kind === 'list' && Array.isArray(value)) {
+      value.forEach((item, index) => visit(item, spec.item, joinPath(path, index)));
+    } else if ((spec.kind === 'text' || spec.kind === 'plain') && typeof value === 'string') {
+      if (/formul[aá]rio/i.test(value) && !HIDDEN_WITH_FORM.has(path)) found.push(path);
+    }
+  };
+  for (const [key, child] of Object.entries(SCHEMA.fields)) {
+    if (key !== 'form') visit(config?.[key], child, key);
+  }
+  return found;
+}
+
 /**
  * Valida um objeto de configuração contra o esquema.
  * mode 'global' = config/global.config.mjs (campos de página não entram);
@@ -206,7 +233,7 @@ export function validateConfig(config, { mode, icons }) {
       add('erro', path, 'está vazio.', 'Preencha o texto (ou confira se colou no campo certo).');
       return;
     }
-    const markup = markupProblem(value, { allowBold: spec.kind === 'text' });
+    const markup = markupProblem(value, { allowBold: spec.kind === 'text', allowLinks: spec.kind === 'text' && !spec.noLinks });
     if (markup) add('erro', path, markup.message, markup.fix);
     if (spec.noTokens && hasTokens(value)) {
       add('erro', path, 'não pode usar valores entre chaves { }.', 'Escreva o texto final, sem { }.');
@@ -254,6 +281,7 @@ export function validateConfig(config, { mode, icons }) {
             continue;
           }
           if (value[key] === undefined) {
+            if (child.optional) continue;
             add('erro', childPath, 'está faltando.', 'Inclua o campo (veja o modelo em config/global.config.mjs).');
             continue;
           }
@@ -324,6 +352,17 @@ export function validateConfig(config, { mode, icons }) {
           add('erro', path, `deveria ser a UF com 2 letras maiúsculas (veio ${describe(value)}).`, "Ex.: 'RS'");
         }
         return;
+      case 'bool':
+        if (typeof value !== 'boolean') {
+          const quoted = value === 'true' || value === 'false';
+          add(
+            'erro',
+            path,
+            quoted ? `está entre aspas ('${value}'); assim vira texto, não sim/não.` : `deveria ser true ou false, mas é ${describe(value)}.`,
+            `Escreva sem aspas: ${quoted ? value : 'false'}`,
+          );
+        }
+        return;
       case 'icon':
         if (!icons.includes(value)) {
           add('erro', path, `usa o ícone ${describe(value)}, que não existe.`, `Ícones disponíveis: ${icons.map((i) => `'${i}'`).join(', ')}.`);
@@ -335,6 +374,21 @@ export function validateConfig(config, { mode, icons }) {
   };
 
   walk(config, SCHEMA, '');
+
+  if (mode === 'page' && config?.form?.show === false) {
+    // Formulário oculto: link vazio deixa de ser pendência.
+    const pending = issues.findIndex((i) => i.level === 'aviso' && i.path === 'form.embedUrl');
+    if (pending !== -1) issues.splice(pending, 1);
+    const mentions = formMentions(config);
+    if (mentions.length > 0) {
+      add(
+        'aviso',
+        'form.show',
+        `está false (área do formulário oculta), mas ${mentions.length} texto(s) da página ainda falam do formulário: ${mentions.join(', ')}.`,
+        "Se quiser, reescreva esses textos onde eles estão: em config/global.config.mjs (vale para todas as páginas) ou só numa página, com overrides (ex.: overrides: { poloSection: { note: '' } }; note vazio some da página).",
+      );
+    }
+  }
 
   const s = config?.scores;
   const scoresOk =
