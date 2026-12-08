@@ -8,6 +8,12 @@
  *   - Textos ficam entre aspas simples: 'assim'. Se o texto tiver apóstrofo, use aspas duplas: "d'água".
  *   - Toda linha de item termina com vírgula.
  *   - Negrito: **assim**. HTML (<strong>, <br>…) não é aceito; ele aparece como texto.
+ *   - Link: [texto do link](destino). Em negrito: **[texto do link](destino)**. Destino:
+ *       https://endereço   outro site (só https://; abre em nova aba)
+ *       #polo              seção "Escolha onde fará sua prova" (o mesmo do botão do topo)
+ *       #polosDisponiveis  painel "Consultar os polos…" (o painel abre sozinho)
+ *       #faq               perguntas frequentes      #formulario  área do formulário (se visível)
+ *     Não vale em botões, perguntas do FAQ e no título do painel de polos (já são clicáveis).
  *   - Valores calculados automaticamente (use dentro dos textos, com as chaves):
  *       {dateShort}  16/12/2026             {dateLong}  16 de dezembro de 2026
  *       {weekday}    Quarta-feira           {bootcamp}  nome do bootcamp da página
@@ -69,13 +75,14 @@ export default {
       'O formulário será exibido diretamente nesta área, integrado ao visual da página, assim que o link de incorporação for configurado.',
     /* Texto simples. */
     placeholderCode: 'CONFIGURAR: GOOGLE_FORM_EMBED_URL',
+    show: false,
   },
 
   support: {
     /* Link do suporte (precisa começar com https://). Vazio = botão desabilitado.
        Cada página pode ter o seu (page.config.mjs → support.url).
        Exemplo: 'https://suporte.exemplo.com.br/'. */
-    url: '',
+    url: 'https://api.whatsapp.com/send/?phone=5531983269441&text=Ol%C3%A1%2C%20quero%20tirar%20d%C3%BAvidas.%20Minha%20matr%C3%ADcula%20%C3%A9%200000195004.',
     /* Dica que aparece ao passar o mouse no botão enquanto o link não existe. Texto simples. */
     pendingTitle: 'Link do suporte pendente de configuração',
   },
@@ -138,11 +145,11 @@ export default {
   hero: {
     eyebrow: 'Sua jornada continua',
     title: 'Uma nova oportunidade para seguir em frente.',
-    text: 'Seu Exame Especial foi adquirido. Agora, é hora de organizar os próximos passos: confira as orientações, escolha o polo e prepare-se para a avaliação presencial.',
+    text: 'Seu Exame Especial foi adquirido. Agora, é hora de organizar os próximos passos: confira as orientações, o polo escolhido e prepare-se para a avaliação presencial.',
     /* Texto do botão que leva até a escolha do polo. */
-    button: 'Escolher meu polo ↓',
+    button: 'Consulte o seu polo ↓',
     /* Descrição da ilustração para leitores de tela. Texto simples. */
-    illustrationLabel: 'Ilustração de calendário, caderno de estudos e símbolo de confirmação',
+    illustrationLabel: 'Ilustração Face calendário, caderno de estudos e símbolo de confirmação',
   },
 
   /* Seção "Sua prova já tem data definida" (inclui o bloco de suporte). */
@@ -172,12 +179,12 @@ export default {
     title: 'Seu próximo passo, em {stepsCount} etapas',
     items: [
       {
-        title: 'Entenda as orientações',
+        title: 'Revise as orientações',
         text: 'Confira como funciona o exame e o que é necessário para a aprovação.',
       },
       {
-        title: 'Informe seu polo',
-        text: 'Consulte os polos disponíveis, escolha onde deseja fazer a prova e registre sua opção no formulário.',
+        title: 'Agende a prova',
+        text: '**[Realize o agendamento da sua prova](https://www.xpeducacao.com.br/area-do-aluno/provas-presenciais)** e caso já o tenha feito, programe-se para comparecer ao polo escolhido.',
       },
       {
         title: 'Estude e compareça',
@@ -189,8 +196,8 @@ export default {
   /* Seção "Escolha onde fará sua prova" (polos + formulário). */
   poloSection: {
     tag: 'Etapa após a compra',
-    title: 'Escolha onde fará sua prova',
-    text: 'Confira os polos disponíveis e seus endereços aqui mesmo. Depois, indique sua unidade de preferência no formulário abaixo para que a equipe organize a aplicação do seu Exame Especial no polo escolhido, em **{dateShort}**.',
+    title: 'Locais de prova',
+    text: 'Confira os polos disponíveis e seus endereços aqui mesmo.',
     /* Painel que abre/fecha com a lista de polos. Texto simples. */
     panelTitle: 'Consultar os polos disponíveis e endereços',
     panelIntro: 'Todos os polos abaixo estão ativos. Consulte o endereço antes de informar sua escolha no formulário.',
@@ -198,7 +205,7 @@ export default {
     formTitle: 'Informe seu polo de realização',
     formText: 'Preencha o formulário abaixo com seus dados e o polo escolhido. Esta etapa é necessária para organizar sua prova presencial.',
     /* Observação abaixo do formulário. */
-    note: 'A compra do exame já foi realizada. O preenchimento do formulário serve para informar o polo onde deseja fazer a prova.',
+    note: '',
   },
 
   /* Seção "Como funciona o Exame Especial?". Para incluir um card, acrescente { title, text }. */
@@ -253,44 +260,44 @@ export default {
   },
 
   /* Perguntas frequentes. Para incluir uma pergunta, acrescente { question, answer }.
-     `question` é texto simples; `answer` aceita **negrito** e os valores {…}. */
+     `question` não aceita link; `answer` aceita **negrito**, [links](https://… ou #id) e os valores {…}. */
   faq: {
     title: 'Perguntas frequentes',
     items: [
       {
         question: 'Posso realizar o exame em outra data?',
         answer:
-          'A data oficial é fixa: {dateShort}. Se você não puder comparecer, procure o suporte para apresentar sua situação. Pedidos excepcionais serão analisados caso a caso, sem garantia de atendimento.',
+          'A data oficial é fixa: 16/12/2026. Se você não puder comparecer, procure o suporte para apresentar sua situação. Pedidos excepcionais serão analisados caso a caso, sem garantia de atendimento.',
       },
       {
         question: 'O Exame Especial é on-line ou presencial?',
         answer:
-          'É exclusivamente presencial. Você deve indicar o polo no formulário e comparecer na data informada.',
+          'É exclusivamente presencial. Após a compra você deve **[agendar a sua prova](https://www.xpeducacao.com.br/area-do-aluno/provas-presenciais)** e comparecer no polo escolhido na data informada.',
       },
       {
         question: 'Preciso pagar novamente para escolher o polo?',
         answer:
-          'Não. Esta página é apresentada após a compra do Exame Especial e a escolha do polo não representa uma nova compra.',
+          'Não. Esta página é apresentada após a compra do Exame Especial e o **[agendamento da prova](https://www.xpeducacao.com.br/area-do-aluno/provas-presenciais)** não representa uma nova compra.',
       },
       {
         question: 'Como funciona se eu tiver mais de um bootcamp reprovado?',
         answer:
-          'É necessário ter adquirido um Exame Especial para cada bootcamp. Todas as avaliações ocorrerão em {dateShort}, com uma prova específica para cada bootcamp.',
+          'É necessário ter adquirido um Exame Especial para cada bootcamp. Todas as avaliações ocorrerão em 16/12/2026, com uma prova específica para cada bootcamp e você terá até 3h para realizar as duas provas.',
       },
       {
         question: 'Qual nota preciso tirar para passar?',
         answer:
-          'Você precisa obter pelo menos {approvalMin} pontos no Exame Especial. Se aprovado, sua nota final no bootcamp será registrada como {recordedIfApproved} pontos.',
+          'Você precisa obter pelo menos 350 pontos (70%) no Exame Especial. Se aprovado, sua nota final no bootcamp será registrada como 350 pontos (70%).',
       },
       {
         question: 'Como consulto o endereço do polo?',
         answer:
-          'Abra “Consultar os polos disponíveis e endereços”, nesta mesma página, para conferir os endereços antes de preencher o formulário. O horário da prova será informado pelos canais oficiais da instituição.',
+          'Abra **[Consultar os polos disponíveis e endereços](#polosDisponiveis)**, nesta mesma página, para conferir os endereços antes de preencher o formulário. O horário da prova será informado pelos canais oficiais da instituição.',
       },
     ],
   },
 
   footer: {
-    text: 'XP Educação · Exame Especial de Graduação. Consulte os endereços na seção de polos desta página. O horário e eventuais orientações adicionais serão comunicados pelos canais oficiais. Esta página não substitui o regulamento acadêmico vigente.',
+    text: 'XP Educação · Exame Especial de Graduação. Realize ou consulte o agendamento da sua prova na **[Área do Aluno](https://www.xpeducacao.com.br/area-do-aluno/provas-presenciais)**. O horário e eventuais orientações adicionais serão comunicados pelos canais oficiais. Esta página não substitui o **[regulamento acadêmico](https://igtieadstorage.blob.core.windows.net/imagens-site-xpe/docs/Regulamento-do-Exame-Especial---XPE_1789494783591.pdf)** vigente.',
   },
 };
