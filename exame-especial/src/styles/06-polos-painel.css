@@ -1,0 +1,11 @@
+/* 06 · Painel de polos: borda de baixo
+   NÃO estava no HTML original (acréscimo registrado em tools/verify-fidelity.mjs).
+
+   No original, o painel nunca era o último item da seção: depois dele vinham o formulário e
+   a nota. Com form.show: false e poloSection.note vazio, ele passa a ser o último, e a regra
+   details:last-child do arquivo 01 (feita para o último item do FAQ) apagava a borda de baixo.
+   A abertura animada do painel fica em src/scripts/page.js. */
+
+.polos-panel:last-child {
+  border-bottom: 1px solid #dce9d5;
+}
