@@ -1,4 +1,4 @@
-/** Abertura: chamada, botão para #polo e calendário com a data de exam.date. */
+/** Abertura: chamada, botão para #steps (etapas) e calendário com a data de exam.date. */
 export default function hero(c) {
   const t = c.cfg.hero;
   return [
@@ -6,7 +6,7 @@ export default function hero(c) {
     `<div class="eyebrow">${c.text(t.eyebrow)}</div>`,
     `<h1>${c.text(t.title)}</h1>`,
     `<p>${c.text(t.text)}</p>`,
-    `<a class="button" href="#polo">${c.text(t.button)}</a>`,
+    `<a class="button" href="#steps">${c.text(t.button)}</a>`,
     '</div>',
     c.svg(
       'calendario',

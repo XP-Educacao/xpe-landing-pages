@@ -90,7 +90,7 @@ A escala completa está em **Convenções → Tipografia**.
 
 ```powershell
 npm run check:strict     # precisa terminar com "✔ Tudo certo."
-npm test                 # precisa terminar com "18 de 18 testes passaram."
+npm test                 # precisa terminar com "19 de 19 testes passaram."
 git add -A .
 git commit -m "chore(exame-especial): atualizar links das páginas"
 git push
@@ -178,10 +178,13 @@ exame-especial/
 | Destino | Leva para |
 |---|---|
 | `https://…` | outro site, em nova aba (só `https://`) |
-| `#polo` | seção "Escolha onde fará sua prova" (o mesmo destino do botão do topo) |
+| `#steps` | etapas "Seu próximo passo, em 3 etapas" (o mesmo destino do botão do topo) |
+| `#polo` | seção dos locais de prova |
 | `#polosDisponiveis` | painel "Consultar os polos disponíveis e endereços", que abre sozinho |
 | `#faq` | perguntas frequentes |
 | `#formulario` | área do formulário (só quando ela aparece; com `form.show: false` o check acusa) |
+
+Ao clicar num link interno, um destino que cabe na tela para no meio dela, onde o olhar está. Um destino mais alto que a tela para no topo, com um respiro, para o título não ficar cortado (`src/scripts/page.js`).
 
 Valores calculados entre chaves:
 

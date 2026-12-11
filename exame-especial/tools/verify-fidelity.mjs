@@ -73,6 +73,16 @@ const JUSTIFIED_DIFFERENCES = [
       ),
   },
   {
+    what: 'Botão do topo leva a #steps ("Seu próximo passo, em 3 etapas") em vez de #polo',
+    why: 'pedido em 11/12/2026: o botão leva às etapas; ao clicar, o script centraliza o destino na tela quando ele cabe nela.',
+    apply: (body) => body.replace('<a class="button" href="#polo">', '<a class="button" href="#steps">'),
+  },
+  {
+    what: 'id="steps" na seção de etapas',
+    why: 'destino do botão do topo; também pode ser usado nos textos como [texto](#steps).',
+    apply: (body) => body.replace(/<section class="section">(\s*<h2>[^<]*<\/h2>\s*<div class="steps">)/, '<section class="section" id="steps">$1'),
+  },
+  {
     what: 'Script inline trocado por <script src="../assets/exame-especial.js?v=…">',
     why: 'um JS só para todas as páginas, com cache-busting por hash; mesma posição (fim do body), mesma execução síncrona.',
     apply: (body) =>
@@ -90,6 +100,11 @@ const JUSTIFIED_CSS_FILES = [
     file: '05-tipografia-lato.css',
     what: 'Página toda em Lato na escala do D2L (texto 19px; títulos 48/30/20px; apoio 16px; rótulos 14px), com a fonte servida de assets/',
     why: 'pedido em 16/11/2026: tipografia harmônica e com cara de nativa do D2L; cores, espaçamentos e layout seguem o original.',
+  },
+  {
+    file: '06-polos-painel.css',
+    what: 'Borda de baixo do painel de polos quando ele é o último item da seção',
+    why: 'com o formulário oculto e a nota vazia, a regra details:last-child (do FAQ) apagava a borda; pedido em 11/12/2026.',
   },
 ];
 
@@ -454,18 +469,89 @@ test('links internos: [texto](#id) leva a um ponto da página e abre o painel de
   assert.ok(html.includes('<strong><a href="#polosDisponiveis">os polos</a></strong>'), 'link interno sem target/rel, na mesma aba');
   assert.ok(html.includes('id="polosDisponiveis"'), 'o destino existe na página');
 
-  const dom = fakeDocument({ suporteLink: supportAttrs, polosDisponiveis: {}, faq: {} });
-  dom.byId.polosDisponiveis.tagName = 'DETAILS';
-  vm.runInNewContext(assets.js.content, { document: dom.document });
-  const click = (href) => {
-    const link = { getAttribute: () => href };
-    for (const l of dom.listeners.filter((x) => x.type === 'click')) l.fn({ target: { closest: () => link } });
+  const run = (innerHeight) => {
+    const dom = fakeDocument({ suporteLink: supportAttrs, polosDisponiveis: {}, faq: {}, steps: {} });
+    dom.byId.polosDisponiveis.tagName = 'DETAILS';
+    const heights = { steps: 260, faq: 2000, polosDisponiveis: 900 };
+    for (const [id, height] of Object.entries(heights)) dom.byId[id].getBoundingClientRect = () => ({ height });
+    vm.runInNewContext(assets.js.content, { document: dom.document, window: { innerHeight, screen: { height: 900 } } });
+    const click = (href) => {
+      const link = { getAttribute: () => href };
+      for (const l of dom.listeners.filter((x) => x.type === 'click')) l.fn({ target: { closest: () => link } });
+    };
+    return { dom, click };
   };
+
+  const { dom, click } = run(800);
   click('#faq');
   assert.notEqual(dom.byId.faq.open, true, 'destino que não é painel fica como está');
   assert.notEqual(dom.byId.polosDisponiveis.open, true);
   click('#polosDisponiveis');
   assert.equal(dom.byId.polosDisponiveis.open, true, 'o painel de polos deveria abrir');
+
+  click('#steps');
+  assert.equal(dom.byId.steps.style.scrollMarginTop, '270px', 'destino que cabe na tela para no meio: (800 - 260) / 2');
+  assert.equal(dom.byId.faq.style.scrollMarginTop, '24px', 'destino mais alto que a tela para no topo, com respiro');
+  const stretched = run(3000);
+  stretched.click('#steps');
+  assert.equal(stretched.dom.byId.steps.style.scrollMarginTop, '24px', 'iframe esticado (mais alto que a tela): não centraliza');
+  notes.push('   Links internos: destino que cabe na tela para no meio; o mais alto para no topo com 24px de respiro.');
+});
+
+test('painel de polos: abre e fecha animado; sem animação com "reduzir movimento"', () => {
+  const setup = (reduceMotion) => {
+    const dom = fakeDocument({ suporteLink: supportAttrs });
+    const panel = {
+      open: false,
+      get offsetHeight() {
+        return this.open ? 400 : 60;
+      },
+      matches: (selector) => selector === 'details.polos-panel',
+      animations: [],
+      animate(keyframes) {
+        const animation = { keyframes, cancel: () => (animation.canceled = true) };
+        this.animations.push(animation);
+        return animation;
+      },
+    };
+    const summary = { parentElement: panel };
+    const intro = { animate: (keyframes) => (intro.fade = keyframes) };
+    panel.children = [summary, intro];
+    const window = { matchMedia: () => ({ matches: reduceMotion }) };
+    vm.runInNewContext(assets.js.content, { document: dom.document, window });
+    const click = () => {
+      const event = { target: { closest: (s) => (s === 'summary' ? summary : null) }, prevented: false };
+      event.preventDefault = () => (event.prevented = true);
+      for (const l of dom.listeners.filter((x) => x.type === 'click')) l.fn(event);
+      return event;
+    };
+    return { panel, intro, click, last: () => panel.animations.at(-1) };
+  };
+
+  const plain = (value) => JSON.parse(JSON.stringify(value)); // objetos criados dentro do vm
+  const { panel, intro, click, last } = setup(false);
+  assert.ok(click().prevented, 'o script assume a abertura');
+  assert.equal(panel.open, true);
+  assert.deepEqual(plain(last().keyframes), { height: ['60px', '400px'] }, 'abre da altura fechada até a aberta');
+  assert.deepEqual(plain(intro.fade), { opacity: [0, 1] }, 'os polos aparecem aos poucos');
+  last().onfinish();
+  click();
+  assert.deepEqual(plain(last().keyframes), { height: ['400px', '60px'] }, 'fecha da altura aberta até a fechada');
+  assert.equal(panel.open, true, 'continua aberto enquanto desliza');
+  last().onfinish();
+  assert.equal(panel.open, false, 'fecha no fim da animação');
+
+  click();
+  const opening = last();
+  click();
+  assert.ok(opening.canceled, 'clique no meio cancela a animação atual');
+  click();
+  last().onfinish();
+  assert.equal(panel.open, true, 'abrir → fechar → abrir termina aberto');
+
+  const calm = setup(true);
+  assert.equal(calm.click().prevented, false, 'com "reduzir movimento", abre na hora como no original');
+  assert.equal(calm.panel.animations.length, 0);
 });
 
 test('slugs: só minúsculas, números e hífens; nomes internos recusados', () => {

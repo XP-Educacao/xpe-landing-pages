@@ -10,7 +10,8 @@
  *   - Negrito: **assim**. HTML (<strong>, <br>…) não é aceito; ele aparece como texto.
  *   - Link: [texto do link](destino). Em negrito: **[texto do link](destino)**. Destino:
  *       https://endereço   outro site (só https://; abre em nova aba)
- *       #polo              seção "Escolha onde fará sua prova" (o mesmo do botão do topo)
+ *       #steps             etapas "Seu próximo passo…" (o mesmo do botão do topo)
+ *       #polo              seção dos locais de prova
  *       #polosDisponiveis  painel "Consultar os polos…" (o painel abre sozinho)
  *       #faq               perguntas frequentes      #formulario  área do formulário (se visível)
  *     Não vale em botões, perguntas do FAQ e no título do painel de polos (já são clicáveis).
@@ -147,7 +148,7 @@ export default {
     title: 'Uma nova oportunidade para seguir em frente.',
     text: 'Seu Exame Especial foi adquirido. Agora, é hora de organizar os próximos passos: confira as orientações, o polo escolhido e prepare-se para a avaliação presencial.',
     /* Texto do botão que leva até a escolha do polo. */
-    button: 'Consulte o seu polo ↓',
+    button: 'Próximos passos ↓',
     /* Descrição da ilustração para leitores de tela. Texto simples. */
     illustrationLabel: 'Ilustração Face calendário, caderno de estudos e símbolo de confirmação',
   },
