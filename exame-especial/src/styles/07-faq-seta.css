@@ -1,0 +1,15 @@
+/* 07 · Seta do FAQ girando ao abrir e fechar
+   NÃO estava no HTML original (acréscimo registrado em tools/verify-fidelity.mjs).
+   No original, a seta (triângulo antes de cada pergunta, arquivo 01) virava para baixo de uma
+   vez. Aqui ela gira suavemente nos dois sentidos, com a mesma duração e curva da abertura do
+   painel de polos (src/scripts/page.js). */
+#faq details>summary::before {
+  transition: transform .3s cubic-bezier(.4, 0, .2, 1);
+}
+
+/* Com "reduzir movimento" ligado no sistema, a seta vira na hora, como no original. */
+@media (prefers-reduced-motion: reduce) {
+  #faq details>summary::before {
+    transition: none;
+  }
+}
