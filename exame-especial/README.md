@@ -41,6 +41,15 @@ npm run list                     # "formulário ok?" deve mostrar oculto
 
 Some o bloco "Informe seu polo de realização" com o formulário; o painel de polos continua. O `npm run check` avisa quais textos ainda falam do formulário. Para trocá-los só nesta página, use `overrides` (ex.: `overrides: { poloSection: { note: '' } },` tira a nota de baixo). Para mostrar de novo, apague a linha `show: false,`.
 
+### Mostrar os polos dentro de uma resposta do FAQ
+
+```powershell
+notepad config\global.config.mjs   # no item do FAQ, abaixo de answer: acrescente  showPolos: true,
+npm run build
+```
+
+Abaixo da resposta aparece o mesmo painel "Consultar os polos disponíveis e endereços" da seção de polos, com os mesmos polos e endereços. Ao alterar um polo, as duas listas mudam juntas.
+
 ### Trocar o slug/URL de uma página
 
 ```powershell
@@ -90,7 +99,7 @@ A escala completa está em **Convenções → Tipografia**.
 
 ```powershell
 npm run check:strict     # precisa terminar com "✔ Tudo certo."
-npm test                 # precisa terminar com "19 de 19 testes passaram."
+npm test                 # precisa terminar com "20 de 20 testes passaram."
 git add -A .
 git commit -m "chore(exame-especial): atualizar links das páginas"
 git push

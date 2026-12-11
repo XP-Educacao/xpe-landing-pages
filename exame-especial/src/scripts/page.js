@@ -55,8 +55,13 @@
     }
     const view = window.innerHeight;
     const height = target.getBoundingClientRect().height;
-    // Janela mais alta que a tela = iframe esticado ao tamanho da página: não há meio a mirar.
-    const fits = view <= window.screen.height && height + 2 * SCROLL_GAP <= view;
+    // Iframe esticado ao tamanho da página (D2L): a janela é mais alta que a tela e a página
+    // quase não rola dentro dela, então o meio da janela não é o meio da tela. Só a altura não
+    // basta: com o zoom do navegador abaixo de 100%, a janela também fica mais alta que a tela,
+    // mas a página continua rolando dentro dela, e aí centraliza.
+    const screenHeight = window.screen.height;
+    const stretched = view > screenHeight && document.documentElement.scrollHeight < view + screenHeight;
+    const fits = !stretched && height + 2 * SCROLL_GAP <= view;
     target.style.scrollMarginTop = `${fits ? Math.floor((view - height) / 2) : SCROLL_GAP}px`;
   });
 

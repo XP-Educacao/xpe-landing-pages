@@ -261,7 +261,8 @@ export default {
   },
 
   /* Perguntas frequentes. Para incluir uma pergunta, acrescente { question, answer }.
-     `question` não aceita link; `answer` aceita **negrito**, [links](https://… ou #id) e os valores {…}. */
+     `question` não aceita link; `answer` aceita **negrito**, [links](https://… ou #id) e os valores {…}.
+     Opcional: `showPolos: true` mostra, abaixo da resposta, o mesmo painel de polos da seção de polos. */
   faq: {
     title: 'Perguntas frequentes',
     items: [
@@ -291,9 +292,10 @@ export default {
           'Você precisa obter pelo menos 350 pontos (70%) no Exame Especial. Se aprovado, sua nota final no bootcamp será registrada como 350 pontos (70%).',
       },
       {
-        question: 'Como consulto o endereço do polo?',
+        question: 'Como consulto o endereço do polo escolhido?',
         answer:
-          'Abra **[Consultar os polos disponíveis e endereços](#polosDisponiveis)**, nesta mesma página, para conferir os endereços antes de preencher o formulário. O horário da prova será informado pelos canais oficiais da instituição.',
+          'Para consultar o polo e o endereço escolhidos para a realização da prova, acesse a **[Área do Aluno](https://www.xpeducacao.com.br/area-do-aluno/provas-presenciais)**. Caso já saiba qual polo deseja consultar, **[clique aqui para conferir todos os polos disponíveis e seus respectivos endereços](#polosDisponiveis).**',
+        showPolos: false,
       },
     ],
   },

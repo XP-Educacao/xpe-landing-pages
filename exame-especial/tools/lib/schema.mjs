@@ -98,7 +98,17 @@ export const SCHEMA = obj({
     items: list(obj({ icon: icon(), title: text(), text: text() }), { min: 1 }),
     footnote: text({ allowEmpty: true }),
   }),
-  faq: obj({ title: text(), items: list(obj({ question: text({ noLinks: true }), answer: text() }), { min: 1 }) }),
+  faq: obj({
+    title: text(),
+    items: list(
+      obj({
+        question: text({ noLinks: true }),
+        answer: text(),
+        showPolos: bool({ optional: true }), // true = painel de polos abaixo da resposta
+      }),
+      { min: 1 },
+    ),
+  }),
   footer: obj({ text: text() }),
 });
 

@@ -788,14 +788,51 @@ summary,
   margin-top: calc(var(--fs-texto)*.75 - 5px);
 }
 
-/* 06 · Painel de polos: borda de baixo
+/* 06 · Painel de polos: borda de baixo e cópia dentro do FAQ
    NÃO estava no HTML original (acréscimo registrado em tools/verify-fidelity.mjs).
-
-   No original, o painel nunca era o último item da seção: depois dele vinham o formulário e
-   a nota. Com form.show: false e poloSection.note vazio, ele passa a ser o último, e a regra
-   details:last-child do arquivo 01 (feita para o último item do FAQ) apagava a borda de baixo.
    A abertura animada do painel fica em src/scripts/page.js. */
 
+/* No original, o painel nunca era o último item da seção: depois dele vinham o formulário e
+   a nota. Com form.show: false e poloSection.note vazio, ele passa a ser o último, e a regra
+   details:last-child do arquivo 01 (feita para o último item do FAQ) apagava a borda de baixo.
+   Vale também para a cópia no FAQ, que é sempre o último item da resposta. */
 .polos-panel:last-child {
   border-bottom: 1px solid #dce9d5;
+}
+
+/* Cópia do painel numa resposta do FAQ (faq.items[].showPolos: true). As regras do FAQ
+   (#faq details…, arquivo 01) também a alcançam; aqui são desfeitas para ela ficar igual à da
+   seção de polos, alinhada ao texto da resposta. */
+#faq .polos-panel {
+  margin: 14px 10px 0 19px;
+}
+
+#faq .polos-panel>summary {
+  align-items: center;
+  padding: 9px 18px;
+}
+
+#faq .polos-panel>summary::before {
+  display: none;
+}
+
+#faq .polos-panel>.polos-intro {
+  margin: 0;
+  padding: 0 20px 14px;
+}
+
+/* 07 · Seta do FAQ girando ao abrir e fechar
+   NÃO estava no HTML original (acréscimo registrado em tools/verify-fidelity.mjs).
+   No original, a seta (triângulo antes de cada pergunta, arquivo 01) virava para baixo de uma
+   vez. Aqui ela gira suavemente nos dois sentidos, com a mesma duração e curva da abertura do
+   painel de polos (src/scripts/page.js). */
+#faq details>summary::before {
+  transition: transform .3s cubic-bezier(.4, 0, .2, 1);
+}
+
+/* Com "reduzir movimento" ligado no sistema, a seta vira na hora, como no original. */
+@media (prefers-reduced-motion: reduce) {
+  #faq details>summary::before {
+    transition: none;
+  }
 }

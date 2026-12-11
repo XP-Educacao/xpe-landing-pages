@@ -103,8 +103,13 @@ const JUSTIFIED_CSS_FILES = [
   },
   {
     file: '06-polos-painel.css',
-    what: 'Borda de baixo do painel de polos quando ele é o último item da seção',
-    why: 'com o formulário oculto e a nota vazia, a regra details:last-child (do FAQ) apagava a borda; pedido em 11/12/2026.',
+    what: 'Painel de polos: borda de baixo quando é o último item, e a cópia dentro do FAQ igual à da seção',
+    why: 'com o formulário oculto a regra details:last-child (do FAQ) apagava a borda; a cópia no FAQ (showPolos) desfaz as regras das perguntas. Pedidos de 11/12/2026.',
+  },
+  {
+    file: '07-faq-seta.css',
+    what: 'Seta das perguntas do FAQ gira suavemente ao abrir e fechar (0,3s; na hora com "reduzir movimento")',
+    why: 'pedido em 11/12/2026: transição suave na seta do FAQ, no mesmo ritmo da abertura do painel de polos.',
   },
 ];
 
@@ -469,11 +474,12 @@ test('links internos: [texto](#id) leva a um ponto da página e abre o painel de
   assert.ok(html.includes('<strong><a href="#polosDisponiveis">os polos</a></strong>'), 'link interno sem target/rel, na mesma aba');
   assert.ok(html.includes('id="polosDisponiveis"'), 'o destino existe na página');
 
-  const run = (innerHeight) => {
+  const run = (innerHeight, pageHeight = 6000) => {
     const dom = fakeDocument({ suporteLink: supportAttrs, polosDisponiveis: {}, faq: {}, steps: {} });
     dom.byId.polosDisponiveis.tagName = 'DETAILS';
     const heights = { steps: 260, faq: 2000, polosDisponiveis: 900 };
     for (const [id, height] of Object.entries(heights)) dom.byId[id].getBoundingClientRect = () => ({ height });
+    dom.document.documentElement = { scrollHeight: pageHeight };
     vm.runInNewContext(assets.js.content, { document: dom.document, window: { innerHeight, screen: { height: 900 } } });
     const click = (href) => {
       const link = { getAttribute: () => href };
@@ -492,10 +498,34 @@ test('links internos: [texto](#id) leva a um ponto da página e abre o painel de
   click('#steps');
   assert.equal(dom.byId.steps.style.scrollMarginTop, '270px', 'destino que cabe na tela para no meio: (800 - 260) / 2');
   assert.equal(dom.byId.faq.style.scrollMarginTop, '24px', 'destino mais alto que a tela para no topo, com respiro');
-  const stretched = run(3000);
+  const stretched = run(3000, 3000);
   stretched.click('#steps');
   assert.equal(stretched.dom.byId.steps.style.scrollMarginTop, '24px', 'iframe esticado (mais alto que a tela): não centraliza');
+  const zoomedOut = run(1400);
+  zoomedOut.click('#polosDisponiveis');
+  assert.equal(zoomedOut.dom.byId.polosDisponiveis.style.scrollMarginTop, '250px', 'zoom abaixo de 100% (janela mais alta que a tela, mas a página rola): centraliza, (1400 - 900) / 2');
   notes.push('   Links internos: destino que cabe na tela para no meio; o mais alto para no topo com 24px de respiro.');
+});
+
+test('FAQ com showPolos: true mostra a mesma lista de polos, sem repetir o id', () => {
+  const faq = structuredClone(fixturePage.config.faq);
+  faq.items[1].showPolos = true;
+  const config = deepMerge(fixturePage.config, { faq });
+  const html = renderPage(config, assets);
+  const panels = [...html.matchAll(/<details class="polos-panel"[\s\S]*?<\/div><\/div><\/details>/g)].map((m) => m[0]);
+  assert.equal(panels.length, 2, 'painel da seção + cópia no FAQ');
+  assert.equal(panels[1], panels[0].replace(' id="polosDisponiveis"', ''), 'a cópia é o mesmo painel, sem o id');
+  assert.equal(html.match(/id="polosDisponiveis"/g).length, 1, 'o id não se repete');
+  const faqHtml = between(html, '<section class="section" id="faq">', '</section>');
+  assert.ok(faqHtml.includes(`${config.faq.items[1].answer.slice(-20)}</p><details class="polos-panel">`), 'logo abaixo da resposta');
+  assert.equal(squash(between(generated, '<body>', '</body>')), squash(between(renderPage(fixturePage.config, assets), '<body>', '</body>')), 'sem showPolos nada muda');
+
+  const issues = (value) => validateConfig(deepMerge(fixtureGlobal, { faq: { items: [{ question: 'P?', answer: 'R.', showPolos: value }] } }), {
+    mode: 'global',
+    icons: availableIcons(),
+  }).filter((i) => i.level === 'erro' && i.path.endsWith('showPolos'));
+  assert.equal(issues(true).length, 0);
+  assert.equal(issues('true').length, 1, "'true' entre aspas é erro");
 });
 
 test('painel de polos: abre e fecha animado; sem animação com "reduzir movimento"', () => {
