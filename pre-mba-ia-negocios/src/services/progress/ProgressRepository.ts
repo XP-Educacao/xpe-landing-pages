@@ -31,4 +31,7 @@ export interface ProgressRepository {
   savePreferences(preferences: LearnerPreferences): void;
   loadMaterialVisits(journeyId: string): MaterialVisitsRecord;
   saveMaterialVisits(journeyId: string, record: MaterialVisitsRecord): void;
+  /** When the learner clicked the discount link of the reward card (ISO-8601); `null` = never. */
+  loadRewardAccess(journeyId: string): string | null;
+  saveRewardAccess(journeyId: string, accessedAt: string): void;
 }

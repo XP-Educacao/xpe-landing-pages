@@ -22,16 +22,17 @@ Quem roda o projeto localmente (`npm run dev`) vê a mesma lista de erros na pr�
 
 ![Mapa do conteúdo](images/mapa-do-conteudo.jpg)
 
-| Nº  | Na página                        | Campo no `course.json`                                    |
-| --- | -------------------------------- | --------------------------------------------------------- |
-| 1   | Topo escuro (hero)               | `journey.eyebrow`, `journey.title`, `journey.description` |
-| 2   | Card da aula e data de liberação | `lessons[].order`, `lessons[].title`, `lessons[].release` |
-| 3   | Barra de progresso e selo        | Calculados automaticamente (não editar)                   |
-| 4   | Título e subtítulo da aula       | `lessons[].title`, `lessons[].subtitle`                   |
-| 5   | Vídeo                            | `lessons[].video`                                         |
-| 6   | Descrição                        | `lessons[].description`                                   |
-| 7   | Materiais de apoio               | `lessons[].materials[]`                                   |
-| 8   | Comunidade (Padlet)              | `community` (um só bloco, vale para todas as aulas)       |
+| Nº  | Na página                        | Campo no `course.json`                                      |
+| --- | -------------------------------- | ----------------------------------------------------------- |
+| 1   | Topo escuro (hero)               | `journey.eyebrow`, `journey.title`, `journey.description`   |
+| 2   | Card da aula e data de liberação | `lessons[].order`, `lessons[].title`, `lessons[].release`   |
+| 3   | Barra de progresso e selo        | Calculados automaticamente (não editar)                     |
+| 4   | Título e subtítulo da aula       | `lessons[].title`, `lessons[].subtitle`                     |
+| 5   | Vídeo                            | `lessons[].video`                                           |
+| 6   | Descrição                        | `lessons[].description`                                     |
+| 7   | Materiais de apoio               | `lessons[].materials[]`                                     |
+| 8   | Comunidade (Padlet)              | `community` (um só bloco, vale para todas as aulas)         |
+| 9   | Botão final (pesquisa)           | `survey` (veja [f)](#f-botão-final-pesquisa-e-certificado)) |
 
 Regras de JSON que mais causam erro: textos sempre entre **aspas duplas**; **vírgula** entre itens, mas nunca depois do último; `""` (vazio) significa "em breve" (exceto nos materiais de apoio: lá, `""` esconde o botão; veja [c)](#c-subir-o-link-de-um-material)).
 
@@ -260,6 +261,33 @@ Não coloque `community` dentro de uma aula: o site avisa com um erro explicando
 Com `embedUrl` vazio, a página mostra o espaço tracejado "Espaço para incorporar o Padlet". Qualquer outro serviço com embed `https://` (Google Forms, Miro, Mentimeter...) também funciona.
 
 ---
+
+## f) Botão final: pesquisa e certificado
+
+Botão branco (mesma borda dos cards de aula) que aparece **embaixo do carrossel de aulas, à esquerda**, quando o aluno:
+
+1. assistiu **todas** as aulas; e
+2. clicou no botão do card de desconto (o clique fica salvo no navegador).
+
+Se o card de desconto estiver desligado (`reward.enabled: false`) ou sem link, só a regra 1 vale.
+
+```json
+"survey": {
+  "enabled": true,
+  "eyebrow": "Aulas concluídas",
+  "label": "Clique aqui para responder à pesquisa e gerar seu certificado",
+  "title": "Você concluiu as aulas e acessou o seu desconto!",
+  "description": "Conclua o Pré-MBA com uma pesquisa e comece o processo para gerar o seu certificado.",
+  "url": "https://forms.exemplo.com/pesquisa",
+  "pendingLabel": "Pesquisa e certificado em breve",
+  "announce": "Último passo liberado: responda à pesquisa para gerar o seu certificado."
+}
+```
+
+- `label` (e `eyebrow`, a linha pequena acima) é o texto **dentro** do botão. `eyebrow` vazio some.
+- `title` e `description` aparecem ao **passar o mouse** (no computador) ou logo **embaixo do botão** (no celular).
+- `url` vazio mostra o botão apagado com o `pendingLabel`, sem clique. Com o link, abre em nova aba.
+- `"enabled": false` esconde o botão.
 
 ## Outros ajustes
 

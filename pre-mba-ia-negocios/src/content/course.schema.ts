@@ -247,6 +247,18 @@ const rewardSchema = z
     }
   });
 
+/** Final step (survey → certificate): see the Survey type and domain/survey.ts. */
+const surveySchema = z.strictObject({
+  enabled: z.boolean(),
+  eyebrow: optionalText,
+  label: requiredText,
+  title: requiredText,
+  description: requiredText,
+  url: rewardUrl,
+  pendingLabel: requiredText,
+  announce: requiredText,
+});
+
 // ---------------------------------------------------------------------------------------------
 // Whole file
 // ---------------------------------------------------------------------------------------------
@@ -287,6 +299,7 @@ export function createCourseSchema(pages: RawContentPages = {}) {
       sound: soundSchema,
       animation: animationSchema,
       reward: rewardSchema,
+      survey: surveySchema,
       community: communitySchema,
       lessons: z
         .array(createLessonSchema(pages))
@@ -367,6 +380,7 @@ export function createCourseSchema(pages: RawContentPages = {}) {
       sound,
       animation,
       reward: raw.reward, // `icon` is ignored: only one icon today (lucide Gift)
+      survey: raw.survey,
       community: raw.community,
       lessons: numberLessons(lessons.sort((a, b) => a.order - b.order)),
     };

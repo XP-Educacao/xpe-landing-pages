@@ -58,6 +58,18 @@ export class LocalStorageProgressRepository implements ProgressRepository {
     }));
   }
 
+  loadRewardAccess(journeyId: string): string | null {
+    const result = this.read();
+    return result.kind === 'ok' ? (result.payload.rewardAccess[journeyId] ?? null) : null;
+  }
+
+  saveRewardAccess(journeyId: string, accessedAt: string): void {
+    this.update((payload) => ({
+      ...payload,
+      rewardAccess: { ...payload.rewardAccess, [journeyId]: accessedAt },
+    }));
+  }
+
   private update(change: (payload: ProgressPayload) => ProgressPayload): void {
     const result = this.read();
     if (result.kind === 'newer-version') return;
@@ -70,6 +82,7 @@ export class LocalStorageProgressRepository implements ProgressRepository {
             journeys: {},
             preferences: {},
             materialVisits: {},
+            rewardAccess: {},
           };
     try {
       this.storage.setItem(this.key, JSON.stringify(change(current)));

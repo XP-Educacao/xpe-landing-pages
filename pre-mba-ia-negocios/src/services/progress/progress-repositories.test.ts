@@ -35,6 +35,7 @@ describe('LocalStorageProgressRepository', () => {
       journeys: { [JOURNEY]: { 'aula-1': lesson } },
       preferences: {},
       materialVisits: {},
+      rewardAccess: {},
     });
     expect(new LocalStorageProgressRepository(storage).load(JOURNEY)).toEqual({
       'aula-1': lesson,
@@ -89,6 +90,19 @@ describe('LocalStorageProgressRepository', () => {
     expect(reloaded.loadMaterialVisits('outra-jornada')).toEqual({});
   });
 
+  it('remembers when the learner accessed the discount, next to the progress', () => {
+    const storage = new FakeStorage();
+    const repository = new LocalStorageProgressRepository(storage);
+    expect(repository.loadRewardAccess(JOURNEY)).toBeNull();
+    repository.save(JOURNEY, { 'aula-1': lesson });
+    repository.saveRewardAccess(JOURNEY, '2026-12-09T12:00:00.000Z');
+
+    const reloaded = new LocalStorageProgressRepository(storage);
+    expect(reloaded.loadRewardAccess(JOURNEY)).toBe('2026-12-09T12:00:00.000Z');
+    expect(reloaded.load(JOURNEY)).toEqual({ 'aula-1': lesson });
+    expect(reloaded.loadRewardAccess('outra-jornada')).toBeNull();
+  });
+
   it('reads payloads saved before material visits existed (no migration needed)', () => {
     const storage = new FakeStorage();
     storage.setItem(
@@ -102,6 +116,7 @@ describe('LocalStorageProgressRepository', () => {
     const repository = new LocalStorageProgressRepository(storage);
     expect(repository.load(JOURNEY)).toEqual({ 'aula-1': lesson });
     expect(repository.loadMaterialVisits(JOURNEY)).toEqual({});
+    expect(repository.loadRewardAccess(JOURNEY)).toBeNull();
   });
 
   it('returns empty progress for corrupted data instead of crashing', () => {
@@ -137,6 +152,7 @@ describe('migrateProgressPayload', () => {
     journeys: { [JOURNEY]: { 'aula-1': lesson } },
     preferences: {},
     materialVisits: {},
+    rewardAccess: {},
   };
 
   it('upgrades v1 (completions only) to v2: completed lessons stay unlocked and completed', () => {

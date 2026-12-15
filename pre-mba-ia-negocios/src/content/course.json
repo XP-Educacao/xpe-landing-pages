@@ -32,6 +32,16 @@
     "teaser": "Ao liberar a última aula, uma surpresa especial aparecerá na jornada.",
     "progress": { "label": "", "valueText": "Desconto incluído." }
   },
+  "survey": {
+    "enabled": true,
+    "eyebrow": "Aulas concluídas",
+    "label": "Clique aqui para responder à pesquisa e gerar seu certificado",
+    "title": "Você concluiu as aulas e acessou o seu desconto!",
+    "description": "Conclua o Pré-MBA com uma pesquisa e comece o processo para gerar o seu certificado.",
+    "url": "https://ava.xpeducacao.com.br/d2l/le/enhancedSequenceViewer/7936?url=https%3A%2F%2F31b3293b-2f2a-4c20-ae81-70694e5d5ddc.sequences.api.brightspace.com%2F7936%2Factivity%2F96221%3FfilterOnDatesAndDepth%3D1",
+    "pendingLabel": "Pesquisa e certificado em breve",
+    "announce": "Último passo liberado: responda à pesquisa para gerar o seu certificado."
+  },
   "community": {
     "title": "Comunidade e interações",
     "description": "",

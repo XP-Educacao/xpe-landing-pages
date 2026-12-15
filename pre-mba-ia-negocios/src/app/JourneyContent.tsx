@@ -6,11 +6,13 @@ import { JourneyCarousel } from '@/components/journey/JourneyCarousel.tsx';
 import { JourneyProgress } from '@/components/journey/JourneyProgress.tsx';
 import { LessonCardList } from '@/components/journey/LessonCardList.tsx';
 import { RewardCard } from '@/components/journey/RewardCard.tsx';
+import { SurveyButton } from '@/components/journey/SurveyButton.tsx';
 import { UnlockCelebration } from '@/components/journey/UnlockCelebration.tsx';
 import { LessonEmptyState } from '@/components/lesson/LessonEmptyState.tsx';
 import { LessonPanel } from '@/components/lesson/LessonPanel.tsx';
 import type { VideoPlaybackHandlers } from '@/components/lesson/video/player-iframe.ts';
 import { uiText } from '@/content/ui-text.ts';
+import { isSurveyUnlocked } from '@/domain/survey.ts';
 import type { Course, LessonId } from '@/domain/types.ts';
 import { useAppServices } from '@/hooks/useAppServices.ts';
 import { useCarousel, useIsDesktop } from '@/hooks/useCarousel.ts';
@@ -18,6 +20,8 @@ import type { JourneyViewModel } from '@/hooks/useJourney.ts';
 import { useJourneyInteractions } from '@/hooks/useJourneyInteractions.ts';
 import { useMaterialVisits } from '@/hooks/useMaterialVisits.ts';
 import { useReward } from '@/hooks/useReward.ts';
+import { useRewardAccess } from '@/hooks/useRewardAccess.ts';
+import { useSurvey } from '@/hooks/useSurvey.ts';
 import { ANCHORS } from '@/lib/anchors.ts';
 
 interface JourneyContentProps {
@@ -35,6 +39,16 @@ export function JourneyContent({ course, viewModel }: JourneyContentProps) {
   const listRef = useRef<HTMLOListElement>(null);
   const statuses = viewModel.status === 'ready' ? viewModel.lessonStates.map((s) => s.status) : [];
   const reward = useReward(statuses, course.reward, interactions.isPreparingReveal);
+  // Final step under the carousel: every lesson watched + discount link clicked.
+  const rewardAccess = useRewardAccess(progressRepository, course.journey.id, clock);
+  const survey = useSurvey(
+    isSurveyUnlocked(statuses, {
+      enabled: course.survey.enabled,
+      requiresRewardAccess: course.reward.enabled && course.reward.cta.url !== null,
+      rewardAccessed: rewardAccess.hasAccessed,
+    }),
+    viewModel.status === 'ready',
+  );
   const isDesktop = useIsDesktop();
   // Only once the cards exist: the carousel listeners attach when this turns true.
   const isCarouselActive = viewModel.status === 'ready' && (!isDesktop || reward.isVisible);
@@ -116,6 +130,7 @@ export function JourneyContent({ course, viewModel }: JourneyContentProps) {
                   isAwaitingReveal={reward.isAwaitingReveal}
                   isRevealing={reward.isRevealing}
                   onRevealEnd={reward.endReveal}
+                  onCtaClick={rewardAccess.markAccessed}
                 />
               )
             }
@@ -130,6 +145,13 @@ export function JourneyContent({ course, viewModel }: JourneyContentProps) {
             onHighlightEnd={interactions.clearHighlight}
           />
         </JourneyCarousel>
+        {survey.isVisible && (
+          <SurveyButton
+            survey={course.survey}
+            isRevealing={survey.isRevealing}
+            onRevealEnd={survey.endReveal}
+          />
+        )}
       </section>
 
       {selectedState && selectedLesson ? (
@@ -159,6 +181,9 @@ export function JourneyContent({ course, viewModel }: JourneyContentProps) {
       </p>
       <p className="sr-only" aria-live="polite">
         {reward.wasRevealed ? course.reward.announce : ''}
+      </p>
+      <p className="sr-only" aria-live="polite">
+        {survey.wasRevealed ? course.survey.announce : ''}
       </p>
 
       {celebration.celebration && (

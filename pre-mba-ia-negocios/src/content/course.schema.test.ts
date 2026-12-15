@@ -437,6 +437,30 @@ describe('parseCourse — expandable content pages', () => {
   });
 });
 
+describe('parseCourse — final step (survey)', () => {
+  type RawSurvey = { survey: Record<string, unknown> };
+
+  it('reads the survey block (empty URL = pending, not clickable)', () => {
+    const raw = cloneRawCourse() as unknown as RawSurvey;
+    raw.survey = { ...raw.survey, enabled: true, eyebrow: '', url: '' };
+    const { survey } = expectCourse(parseCourse(raw));
+    expect(survey).toMatchObject({ enabled: true, eyebrow: '', url: null });
+  });
+
+  it('keeps an https survey link', () => {
+    const raw = cloneRawCourse() as unknown as RawSurvey;
+    raw.survey = { ...raw.survey, url: 'https://exemplo.com/pesquisa' };
+    expect(expectCourse(parseCourse(raw)).survey.url).toBe('https://exemplo.com/pesquisa');
+  });
+
+  it('points to the survey field with a problem', () => {
+    const raw = cloneRawCourse() as unknown as RawSurvey;
+    raw.survey = { ...raw.survey, url: 'javascript:alert(1)', label: '' };
+    const locations = expectIssues(parseCourse(raw)).map((issue) => issue.location);
+    expect(locations).toEqual(['survey.label', 'survey.url']);
+  });
+});
+
 describe('parseCourse — reward card', () => {
   type RawReward = { reward: Record<string, unknown> & { cta: Record<string, unknown> } };
 

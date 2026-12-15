@@ -27,6 +27,8 @@ const progressPayloadSchema = z.object({
   materialVisits: z
     .record(z.string(), z.record(z.string(), z.record(z.string(), z.string())))
     .default({}),
+  /** `{ [journeyId]: accessedAt }`: the learner clicked the discount link — optional, no migration. */
+  rewardAccess: z.record(z.string(), z.string()).default({}),
 });
 
 export type ProgressPayload = z.infer<typeof progressPayloadSchema>;

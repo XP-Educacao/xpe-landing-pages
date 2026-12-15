@@ -13,6 +13,7 @@ export class InMemoryProgressRepository implements ProgressRepository {
   private readonly records = new Map<string, JourneyProgressRecord>();
   private preferences: LearnerPreferences = {};
   private readonly materialVisits = new Map<string, MaterialVisitsRecord>();
+  private readonly rewardAccess = new Map<string, string>();
 
   load(journeyId: string): JourneyProgressRecord {
     return this.records.get(journeyId) ?? {};
@@ -36,5 +37,13 @@ export class InMemoryProgressRepository implements ProgressRepository {
 
   saveMaterialVisits(journeyId: string, record: MaterialVisitsRecord): void {
     this.materialVisits.set(journeyId, record);
+  }
+
+  loadRewardAccess(journeyId: string): string | null {
+    return this.rewardAccess.get(journeyId) ?? null;
+  }
+
+  saveRewardAccess(journeyId: string, accessedAt: string): void {
+    this.rewardAccess.set(journeyId, accessedAt);
   }
 }

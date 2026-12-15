@@ -12,6 +12,8 @@ interface RewardCardProps {
   readonly isAwaitingReveal: boolean;
   readonly isRevealing: boolean;
   readonly onRevealEnd: () => void;
+  /** The learner opened the discount link (unlocks the final step once every lesson is watched). */
+  readonly onCtaClick?: () => void;
 }
 
 /**
@@ -23,6 +25,7 @@ export function RewardCard({
   isAwaitingReveal,
   isRevealing,
   onRevealEnd,
+  onCtaClick,
 }: RewardCardProps) {
   const { cta } = reward;
   return (
@@ -53,6 +56,10 @@ export function RewardCard({
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`${cta.label} ${uiText.materials.opensInNewTab}`}
+            onClick={onCtaClick}
+            onAuxClick={(event) => {
+              if (event.button === 1) onCtaClick?.(); // middle click also opens the link
+            }}
             className={cn(
               CTA_CLASS,
               'bg-reward-600 text-white transition-colors duration-200 ease-out hover:bg-reward-700',

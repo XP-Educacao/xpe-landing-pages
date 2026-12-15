@@ -196,8 +196,29 @@ export interface Reward {
   } | null;
 }
 
+/**
+ * Final step under the carousel (survey → certificate). Appears once every lesson is watched
+ * and the discount link of the reward card was clicked (see domain/survey.ts).
+ */
+export interface Survey {
+  readonly enabled: boolean;
+  /** Small line above the label, inside the button; "" = omitted. */
+  readonly eyebrow: string;
+  /** Short call to action inside the button. */
+  readonly label: string;
+  /** Details shown on hover/focus (desktop) or under the button (touch screens). */
+  readonly title: string;
+  readonly description: string;
+  /** `null` = no link yet: the button shows `pendingLabel` and is not clickable. */
+  readonly url: string | null;
+  readonly pendingLabel: string;
+  /** Screen-reader message when the button appears during the visit. */
+  readonly announce: string;
+}
+
 export interface Course extends CourseSettings {
   readonly reward: Reward;
+  readonly survey: Survey;
   /** Shared by every lesson (configured once). */
   readonly community: Community;
   readonly journey: Journey;
